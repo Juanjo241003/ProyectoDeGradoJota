@@ -165,6 +165,106 @@ def _tipo_perfil_hogar(codigo_medidor: str) -> str:
     return "Perfil técnico equivalente"
 
 
+MESES_ES: Dict[int, str] = {
+    1: "Enero",
+    2: "Febrero",
+    3: "Marzo",
+    4: "Abril",
+    5: "Mayo",
+    6: "Junio",
+    7: "Julio",
+    8: "Agosto",
+    9: "Septiembre",
+    10: "Octubre",
+    11: "Noviembre",
+    12: "Diciembre",
+}
+
+
+def obtener_historico_por_mes(mes: int) -> Dict[str, Any]:
+    """
+    Retorna el histórico real de todos los hogares registrados para un mes (1-12).
+    Si el mes no tiene facturas en la muestra de 10 meses, retorna total_registros=0 y hogares=[].
+    """
+    mes_nombre = MESES_ES.get(mes, f"Mes {mes}")
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            """
+            SELECT
+                h.id AS hogar_id,
+                h.alias_hogar AS hogar,
+                h.codigo_medidor AS medidor,
+                f.periodo AS periodo,
+                f.dias_facturados AS dias_facturados,
+                f.consumo_kwh AS consumo_kwh,
+                f.total_pagar_bs AS total_pagar_bs
+            FROM facturas_reales f
+            INNER JOIN hogares_muestra h ON h.id = f.hogar_id
+            WHERE f.mes = ?
+            ORDER BY f.consumo_kwh DESC, h.id ASC
+            """,
+            (mes,),
+        ).fetchall()
+
+        if not rows:
+            return {
+                "mes": mes,
+                "mes_nombre": mes_nombre,
+                "total_registros": 0,
+                "promedio_kwh": 0.0,
+                "promedio_bs": 0.0,
+                "max_kwh": 0.0,
+                "min_kwh": 0.0,
+                "hogares": [],
+            }
+
+        # Calcular P75 por hogar para identificar lecturas atípicas de forma consistente
+        todas = conn.execute("SELECT hogar_id, consumo_kwh FROM facturas_reales").fetchall()
+        kwh_por_hogar: Dict[int, List[float]] = {}
+        for t in todas:
+            kwh_por_hogar.setdefault(int(t["hogar_id"]), []).append(float(t["consumo_kwh"]))
+        p75_por_hogar = {
+            h_id: float(_percentil(vals, 75))
+            for h_id, vals in kwh_por_hogar.items()
+        }
+
+        hogares_list = []
+        kwhs: List[float] = []
+        bss: List[float] = []
+        for r in rows:
+            h_id = int(r["hogar_id"])
+            kwh = round(float(r["consumo_kwh"]), 2)
+            bs = round(float(r["total_pagar_bs"]), 2)
+            p75 = p75_por_hogar.get(h_id, 0.0)
+            atipica = bool(p75 >= 100.0 and kwh < 0.25 * p75)
+            kwhs.append(kwh)
+            bss.append(bs)
+            hogares_list.append({
+                "hogar_id": h_id,
+                "hogar": r["hogar"],
+                "medidor": r["medidor"],
+                "periodo": r["periodo"],
+                "dias_facturados": int(r["dias_facturados"] or 30),
+                "consumo_kwh": kwh,
+                "total_pagar_bs": bs,
+                "atipica": atipica,
+            })
+
+        return {
+            "mes": mes,
+            "mes_nombre": mes_nombre,
+            "total_registros": len(hogares_list),
+            "promedio_kwh": round(sum(kwhs) / len(kwhs), 1),
+            "promedio_bs": round(sum(bss) / len(bss), 2),
+            "max_kwh": round(max(kwhs), 1),
+            "min_kwh": round(min(kwhs), 1),
+            "hogares": hogares_list,
+        }
+    finally:
+        conn.close()
+
+
 def listar_medidores_hogares() -> List[Dict[str, Any]]:
     """Retorna los 15 hogares registrados en facturas_reales con su resumen estadístico."""
     conn = get_connection()

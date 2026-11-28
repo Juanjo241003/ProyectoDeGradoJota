@@ -129,4 +129,33 @@ CREATE TABLE IF NOT EXISTS simulaciones_historial (
     tarifa_dignidad_aplicada INTEGER NOT NULL DEFAULT 0,
     detalle_json TEXT NOT NULL
 );
+
+-- 9. Medidores reales ENDE DELBENI (Muestra ampliada 30 medidores, anonimizada)
+CREATE TABLE IF NOT EXISTS medidores_ende (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    codigo_consumidor TEXT NOT NULL UNIQUE,
+    numero_medidor TEXT NOT NULL,
+    zona_direccion TEXT NOT NULL,
+    ciudad TEXT NOT NULL DEFAULT 'Trinidad',
+    categoria TEXT NOT NULL DEFAULT 'Domiciliario'
+);
+
+-- 10. Histórico mensual de 13 meses por medidor (PDF exacto + barras PNG con tariff_engine)
+CREATE TABLE IF NOT EXISTS historico_ende_mensual (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    medidor_id INTEGER NOT NULL,
+    periodo TEXT NOT NULL,
+    mes INTEGER NOT NULL,
+    anio INTEGER NOT NULL,
+    consumo_kwh REAL NOT NULL,
+    importe_energia_bs REAL NOT NULL,
+    tasa_alumbrado_bs REAL NOT NULL,
+    tasa_aseo_bs REAL NOT NULL,
+    total_pagar_bs REAL NOT NULL,
+    fuente TEXT NOT NULL,
+    consumo_png_kwh REAL,
+    diferencia_png_pdf_kwh REAL,
+    FOREIGN KEY (medidor_id) REFERENCES medidores_ende(id) ON DELETE CASCADE,
+    UNIQUE(medidor_id, periodo)
+);
 """

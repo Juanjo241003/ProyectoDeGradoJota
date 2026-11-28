@@ -137,6 +137,125 @@ export interface HogarHistoricoResponse extends HogarMedidorResumen {
   equipos: Array<Omit<EquipoUsuario, 'uid'>>;
 }
 
+export interface HogarFacturaMes {
+  hogar_id: number;
+  hogar: string;
+  medidor: string;
+  periodo: string;
+  dias_facturados: number;
+  consumo_kwh: number;
+  total_pagar_bs: number;
+  atipica: boolean;
+}
+
+export interface HistoricoMesResponse {
+  mes: number;
+  mes_nombre: string;
+  total_registros: number;
+  promedio_kwh: number;
+  promedio_bs: number;
+  max_kwh: number;
+  min_kwh: number;
+  hogares: HogarFacturaMes[];
+}
+
+export interface MedidorEndeResumen {
+  id: number;
+  codigo_consumidor: string;
+  numero_medidor: string;
+  zona_direccion: string;
+  ciudad: string;
+  categoria: string;
+  total_meses: number;
+  promedio_kwh: number;
+  promedio_bs: number;
+}
+
+export interface MedidorEndeFicha {
+  id: number;
+  codigo_consumidor: string;
+  numero_medidor: string;
+  zona_direccion: string;
+  ciudad: string;
+  categoria: string;
+}
+
+export interface RegistroEndeMensual {
+  periodo: string;
+  mes: number;
+  anio: number;
+  consumo_kwh: number;
+  importe_energia_bs: number;
+  tasa_alumbrado_bs: number;
+  tasa_aseo_bs: number;
+  total_pagar_bs: number;
+  origen: string;
+}
+
+export interface MedidorEndeHistoricoResponse {
+  medidor: MedidorEndeFicha;
+  registros: RegistroEndeMensual[];
+}
+
+export interface EndeSimulacionEscenarioResponse {
+  mismo_clima_base: boolean;
+  clima_evaluado: {
+    temperatura_aire_c: number;
+    humedad_relativa_porc: number;
+    sensacion_termica_c: number;
+    nivel_riesgo: string;
+    efecto_fisiologico: string;
+  };
+  consumo_base_kwh: number;
+  consumo_simulado_kwh: number;
+  diferencia_kwh: number;
+  importe_energia_bs: number;
+  tasa_alumbrado_bs: number;
+  tasa_aseo_bs: number;
+  total_pagar_bs: number;
+  diferencia_bs: number;
+  diferencia_porc: number;
+  bloque_alcanzado: string;
+  advertencia_salto_bloque: string | null;
+  desglose_por_bloques: Array<{
+    bloque: string;
+    kwh_en_bloque: number;
+    tarifa_bs_kwh: number;
+    subtotal_bs: number;
+  }>;
+}
+
+export interface DiaSimuladoEnde {
+  dia: number;
+  temperatura_c: number;
+  consumo_kwh: number;
+  acumulado_kwh: number;
+  costo_acumulado_bs: number;
+}
+
+export interface EndeSimulacionDiariaResponse {
+  mismo_clima_base: boolean;
+  clima_evaluado: {
+    temperatura_aire_c: number;
+    humedad_relativa_porc: number;
+    sensacion_termica_c: number;
+    nivel_riesgo: string;
+    efecto_fisiologico: string;
+  };
+  consumo_base_kwh: number;
+  consumo_proyectado_mensual_kwh: number;
+  promedio_diario_kwh: number;
+  diferencia_kwh: number;
+  importe_energia_bs: number;
+  tasa_alumbrado_bs: number;
+  tasa_aseo_bs: number;
+  total_pagar_bs: number;
+  diferencia_bs: number;
+  diferencia_porc: number;
+  bloque_alcanzado: string;
+  dias: DiaSimuladoEnde[];
+}
+
 export interface ValidacionMapeResponse {
   total_hogares_evaluados: number;
   total_facturas_brutas: number;

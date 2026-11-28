@@ -2,7 +2,7 @@
 Router de API REST para el Simulador Energético y Climático de Trinidad
 Construido con FastAPI
 """
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Path, Query
 from pydantic import BaseModel, Field, model_validator
 from typing import List, Optional, Dict, Any
 
@@ -13,6 +13,7 @@ from backend.services.validation_service import (
     ejecutar_validacion_cientifica_mape,
     listar_medidores_hogares,
     obtener_historico_medidor,
+    obtener_historico_por_mes,
 )
 from backend.database.connection import get_connection
 
@@ -178,6 +179,12 @@ def obtener_validacion_mape():
 def listar_hogares_resumen():
     """Retorna los 15 hogares registrados en facturas_reales con su tipo de perfil y resumen de kWh"""
     return listar_medidores_hogares()
+
+
+@router.get("/hogares/historico-mes/{mes}")
+def obtener_historico_mes(mes: int = Path(..., ge=1, le=12)):
+    """Retorna el histórico real de todos los hogares para un mes (1-12); devuelve vacío si no hay registros"""
+    return obtener_historico_por_mes(mes)
 
 
 @router.get("/hogares/{medidor}/historico")

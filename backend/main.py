@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from backend.routers.simulation_router import router as simulation_router
+from backend.routers.ende_router import router as ende_router
 
 app = FastAPI(
     title="Simulador de Consumo Eléctrico y Clima - Trinidad (ENDE DELBENI / AETN 666/2023)",
@@ -25,6 +26,7 @@ app.add_middleware(
 )
 
 app.include_router(simulation_router)
+app.include_router(ende_router)
 
 FRONTEND_DIST_DIR = Path(__file__).resolve().parent.parent / "frontend" / "dist"
 if FRONTEND_DIST_DIR.is_dir():

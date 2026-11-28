@@ -11,10 +11,12 @@ import {
   History,
   ChevronDown,
   ChevronUp,
+  ArrowUpDown,
 } from 'lucide-react';
 import type {
   EquipoCatalogo,
   EquipoUsuario,
+  HistoricoMesResponse,
   HogarHistoricoResponse,
   HogarMedidorResumen,
 } from '../types';
@@ -30,6 +32,9 @@ interface Props {
   historicoMedidor: HogarHistoricoResponse | null;
   cargandoMedidor: boolean;
   onSelectMedidor: (codigo: string) => void;
+  mesHistoricoNombre: string;
+  historicoMes: HistoricoMesResponse | null;
+  cargandoMes: boolean;
 }
 
 const TIPO_LABEL: Record<string, string> = {
@@ -57,9 +62,14 @@ export function PanelInventario({
   historicoMedidor,
   cargandoMedidor,
   onSelectMedidor,
+  mesHistoricoNombre,
+  historicoMes,
+  cargandoMes,
 }: Props) {
   const [filtroTipo, setFiltroTipo] = useState<string>('todos');
-  const [historicoAbierto, setHistoricoAbierto] = useState<boolean>(false);
+  const [historicoAbierto, setHistoricoAbierto] = useState<boolean>(true);
+  const [tabHistorico, setTabHistorico] = useState<'mes' | 'medidor'>('mes');
+  const [ordenMes, setOrdenMes] = useState<'consumo' | 'hogar'>('consumo');
 
   const catalogoFiltrado =
     filtroTipo === 'todos' ? catalogo : catalogo.filter((c) => c.tipo === filtroTipo);
@@ -139,83 +149,212 @@ export function PanelInventario({
         )}
       </div>
 
-      {/* Tarjeta compacta colapsable: Histórico real del medidor */}
-      {historicoMedidor && (
-        <div className="bg-slate-950/70 border border-slate-800 rounded-xl overflow-hidden">
-          <button
-            type="button"
-            onClick={() => setHistoricoAbierto((v) => !v)}
-            className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-slate-900/60 transition cursor-pointer"
-          >
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-cyan-300">
-                <History className="w-3.5 h-3.5 shrink-0" />
-                <span>Histórico real del medidor</span>
-              </div>
-              <p className="text-[11px] text-slate-400 mt-0.5 truncate">
-                Prom: <strong className="text-slate-200">{historicoMedidor.promedio_kwh} kWh/mes</strong> · Máx:{' '}
-                <strong className="text-slate-200">{historicoMedidor.maximo_kwh} kWh</strong> ·{' '}
-                {historicoMedidor.total_facturas} facturas
-              </p>
+      {/* Bloque interactivo de histórico real (Por mes vs. Por medidor) */}
+      <div className="bg-slate-950/70 border border-slate-800 rounded-xl overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setHistoricoAbierto((v) => !v)}
+          className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-slate-900/60 transition cursor-pointer"
+        >
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-cyan-300">
+              <History className="w-3.5 h-3.5 shrink-0" />
+              <span>Histórico real de consumo ({mesHistoricoNombre})</span>
             </div>
-            {historicoAbierto ? (
-              <ChevronUp className="w-4 h-4 text-slate-400 shrink-0" />
-            ) : (
-              <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
-            )}
-          </button>
-
-          {historicoAbierto && (
-            <div className="border-t border-slate-800 px-3 py-2.5 max-h-56 overflow-y-auto">
-              <table className="w-full text-[11px] text-left">
-                <thead className="text-slate-400 border-b border-slate-800">
-                  <tr>
-                    <th className="py-1">Periodo</th>
-                    <th className="py-1 text-right">Días</th>
-                    <th className="py-1 text-right">kWh</th>
-                    <th className="py-1 text-right">Bs.</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800/60 text-slate-200">
-                  {historicoMedidor.facturas.map((f) => {
-                    const pct = Math.min(
-                      100,
-                      Math.round((f.consumo_kwh / Math.max(1, historicoMedidor.maximo_kwh)) * 100)
-                    );
-                    return (
-                      <tr key={f.periodo} className={f.es_atipico_desocupado ? 'text-rose-300/90' : ''}>
-                        <td className="py-1 pr-2">
-                          <div className="flex items-center gap-1.5">
-                            <span>{f.periodo}</span>
-                            {f.es_atipico_desocupado && (
-                              <span className="text-[9px] px-1 rounded bg-rose-500/20 text-rose-300">
-                                atíp.
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="py-1 text-right text-slate-400">{f.dias_facturados}</td>
-                        <td className="py-1 text-right">
-                          <div className="flex items-center justify-end gap-1.5">
-                            <span className="w-10 h-1.5 bg-slate-800 rounded-full overflow-hidden hidden sm:inline-block">
-                              <span
-                                className="block h-full bg-cyan-400 rounded-full"
-                                style={{ width: `${pct}%` }}
-                              />
-                            </span>
-                            <span className="font-medium">{f.consumo_kwh.toFixed(0)}</span>
-                          </div>
-                        </td>
-                        <td className="py-1 text-right">{f.total_pagar_bs.toFixed(1)}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            <p className="text-[11px] text-slate-400 mt-0.5 truncate">
+              {tabHistorico === 'mes' && historicoMes
+                ? historicoMes.total_registros > 0
+                  ? `${historicoMes.total_registros} hogares · Prom. ${historicoMes.promedio_kwh} kWh · Bs. ${historicoMes.promedio_bs.toFixed(0)}`
+                  : `${historicoMes.mes_nombre} sin registros en la muestra`
+                : historicoMedidor
+                ? `${historicoMedidor.codigo_medidor} · Prom. ${historicoMedidor.promedio_kwh} kWh/mes · ${historicoMedidor.total_facturas} facturas`
+                : 'Selecciona un medidor para ver sus 10 periodos'}
+            </p>
+          </div>
+          {historicoAbierto ? (
+            <ChevronUp className="w-4 h-4 text-slate-400 shrink-0" />
+          ) : (
+            <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
           )}
-        </div>
-      )}
+        </button>
+
+        {historicoAbierto && (
+          <div className="border-t border-slate-800 p-3 space-y-2.5">
+            {/* Pestañas rápidas */}
+            <div className="grid grid-cols-2 gap-1.5 bg-slate-900/80 p-1 rounded-lg border border-slate-800">
+              <button
+                type="button"
+                onClick={() => setTabHistorico('mes')}
+                className={`text-[11px] py-1 px-2 rounded-md font-medium transition cursor-pointer truncate ${
+                  tabHistorico === 'mes'
+                    ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                Todos los hogares ({mesHistoricoNombre})
+              </button>
+              <button
+                type="button"
+                onClick={() => setTabHistorico('medidor')}
+                className={`text-[11px] py-1 px-2 rounded-md font-medium transition cursor-pointer truncate ${
+                  tabHistorico === 'medidor'
+                    ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                Histórico del medidor
+              </button>
+            </div>
+
+            {tabHistorico === 'mes' ? (
+              cargandoMes ? (
+                <p className="text-[11px] text-cyan-400 animate-pulse py-3 text-center">
+                  Cargando lecturas reales de {mesHistoricoNombre}...
+                </p>
+              ) : !historicoMes || historicoMes.total_registros === 0 ? (
+                <div className="bg-slate-900/70 border border-slate-800 rounded-lg p-3 text-center text-[11px] text-slate-400">
+                  El mes de <strong className="text-slate-200">{historicoMes?.mes_nombre || mesHistoricoNombre}</strong> no forma parte de los 10 periodos facturados de la muestra.
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {/* Resumen compacto + botón de orden */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-900/70 border border-slate-800 rounded-lg px-2.5 py-1.5 text-[11px]">
+                    <div className="text-slate-300">
+                      Prom: <strong className="text-white">{historicoMes.promedio_kwh} kWh</strong> (Bs.{' '}
+                      {historicoMes.promedio_bs.toFixed(0)}) · Rango:{' '}
+                      <span className="text-slate-200">
+                        {historicoMes.min_kwh}–{historicoMes.max_kwh} kWh
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setOrdenMes((o) => (o === 'consumo' ? 'hogar' : 'consumo'))}
+                      className="flex items-center gap-1 text-[10px] px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 cursor-pointer"
+                    >
+                      <ArrowUpDown className="w-3 h-3" />
+                      {ordenMes === 'consumo' ? 'Mayor consumo' : 'N° de hogar'}
+                    </button>
+                  </div>
+
+                  {/* Lista desplazable interactiva de hogares del mes */}
+                  <div className="max-h-56 overflow-y-auto space-y-1 pr-1">
+                    {[...historicoMes.hogares]
+                      .sort((a, b) =>
+                        ordenMes === 'consumo'
+                          ? b.consumo_kwh - a.consumo_kwh
+                          : a.hogar_id - b.hogar_id
+                      )
+                      .map((row) => {
+                        const activo = medidorSeleccionado === row.medidor;
+                        const pct = Math.min(
+                          100,
+                          Math.round((row.consumo_kwh / Math.max(1, historicoMes.max_kwh)) * 100)
+                        );
+                        return (
+                          <button
+                            key={`${row.hogar_id}-${row.periodo}`}
+                            type="button"
+                            onClick={() => onSelectMedidor(row.medidor)}
+                            className={`w-full text-left rounded-lg px-2.5 py-1.5 border transition cursor-pointer ${
+                              activo
+                                ? 'bg-cyan-500/15 border-cyan-400/60'
+                                : 'bg-slate-900/60 border-slate-800/80 hover:border-slate-600'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2 text-[11px]">
+                              <div className="min-w-0 flex items-center gap-1.5">
+                                <span className={`font-semibold truncate ${activo ? 'text-cyan-200' : 'text-slate-100'}`}>
+                                  {row.hogar}
+                                </span>
+                                <span className="text-[10px] text-slate-400 shrink-0">
+                                  ({row.medidor})
+                                </span>
+                                {row.atipica && (
+                                  <span className="text-[9px] px-1 rounded bg-rose-500/20 text-rose-300 shrink-0">
+                                    atíp.
+                                  </span>
+                                )}
+                              </div>
+                              <div className="shrink-0 text-right">
+                                <span className="font-bold text-slate-100">{row.consumo_kwh.toFixed(0)} kWh</span>
+                                <span className="text-slate-400 ml-1.5">· Bs. {row.total_pagar_bs.toFixed(0)}</span>
+                              </div>
+                            </div>
+                            <div className="mt-1 flex items-center gap-2">
+                              <div className="flex-1 h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                                <div
+                                  className={`h-full rounded-full ${
+                                    row.atipica ? 'bg-rose-400' : activo ? 'bg-cyan-300' : 'bg-cyan-500/80'
+                                  }`}
+                                  style={{ width: `${pct}%` }}
+                                />
+                              </div>
+                              <span className="text-[10px] text-slate-500 shrink-0">
+                                {row.dias_facturados}d
+                              </span>
+                            </div>
+                          </button>
+                        );
+                      })}
+                  </div>
+                </div>
+              )
+            ) : !historicoMedidor ? (
+              <p className="text-[11px] text-slate-400 py-3 text-center">
+                Selecciona un medidor en el desplegable superior o haz clic en un hogar de la pestaña mensual.
+              </p>
+            ) : (
+              <div className="max-h-56 overflow-y-auto">
+                <table className="w-full text-[11px] text-left">
+                  <thead className="text-slate-400 border-b border-slate-800">
+                    <tr>
+                      <th className="py-1">Periodo</th>
+                      <th className="py-1 text-right">Días</th>
+                      <th className="py-1 text-right">kWh</th>
+                      <th className="py-1 text-right">Bs.</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/60 text-slate-200">
+                    {historicoMedidor.facturas.map((f) => {
+                      const pct = Math.min(
+                        100,
+                        Math.round((f.consumo_kwh / Math.max(1, historicoMedidor.maximo_kwh)) * 100)
+                      );
+                      return (
+                        <tr key={f.periodo} className={f.es_atipico_desocupado ? 'text-rose-300/90' : ''}>
+                          <td className="py-1 pr-2">
+                            <div className="flex items-center gap-1.5">
+                              <span>{f.periodo}</span>
+                              {f.es_atipico_desocupado && (
+                                <span className="text-[9px] px-1 rounded bg-rose-500/20 text-rose-300">
+                                  atíp.
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-1 text-right text-slate-400">{f.dias_facturados}</td>
+                          <td className="py-1 text-right">
+                            <div className="flex items-center justify-end gap-1.5">
+                              <span className="w-10 h-1.5 bg-slate-800 rounded-full overflow-hidden hidden sm:inline-block">
+                                <span
+                                  className="block h-full bg-cyan-400 rounded-full"
+                                  style={{ width: `${pct}%` }}
+                                />
+                              </span>
+                              <span className="font-medium">{f.consumo_kwh.toFixed(0)}</span>
+                            </div>
+                          </td>
+                          <td className="py-1 text-right">{f.total_pagar_bs.toFixed(1)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
 
       {/* Interruptor Tarifa Dignidad */}
       <div className="flex items-center justify-between gap-3 bg-slate-950/70 border border-slate-800 rounded-xl px-3.5 py-2.5">

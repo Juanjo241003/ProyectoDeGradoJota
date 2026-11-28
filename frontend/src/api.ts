@@ -1,9 +1,14 @@
 import type {
+  EndeSimulacionDiariaResponse,
+  EndeSimulacionEscenarioResponse,
   EquipoCatalogo,
   EquipoUsuario,
   EscenarioClimatico,
+  HistoricoMesResponse,
   HogarHistoricoResponse,
   HogarMedidorResumen,
+  MedidorEndeHistoricoResponse,
+  MedidorEndeResumen,
   SimulacionResponse,
   TarifaVigenteResponse,
   ValidacionMapeResponse,
@@ -30,6 +35,44 @@ export const api = {
   getHogares: () => fetchJson<HogarMedidorResumen[]>(`${API_BASE}/hogares`),
   getHistoricoHogar: (medidor: string) =>
     fetchJson<HogarHistoricoResponse>(`${API_BASE}/hogares/${encodeURIComponent(medidor)}/historico`),
+  getHistoricoMes: (mes: number) =>
+    fetchJson<HistoricoMesResponse>(`${API_BASE}/hogares/historico-mes/${mes}`),
+
+  // Módulo Histórico ENDE (30 medidores)
+  getMedidoresEnde: () => fetchJson<MedidorEndeResumen[]>(`${API_BASE}/ende/medidores`),
+  getHistoricoMedidorEnde: (codigoConsumidor: string) =>
+    fetchJson<MedidorEndeHistoricoResponse>(
+      `${API_BASE}/ende/medidores/${encodeURIComponent(codigoConsumidor)}/historico`
+    ),
+  simularEscenarioEnde: (payload: {
+    consumo_base_kwh: number;
+    mes_base: number;
+    mes_objetivo?: number | null;
+    temperatura_c: number;
+    humedad_pct: number;
+    total_base_bs?: number;
+  }) =>
+    fetchJson<EndeSimulacionEscenarioResponse>(`${API_BASE}/ende/simular-escenario`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  simularDiarioEnde: (payload: {
+    codigo_consumidor: string;
+    periodo_base: string;
+    consumo_base_kwh: number;
+    mes_base: number;
+    mes_objetivo?: number | null;
+    temperatura_c: number;
+    humedad_pct: number;
+    variacion_pct?: number;
+    total_base_bs?: number;
+  }) =>
+    fetchJson<EndeSimulacionDiariaResponse>(`${API_BASE}/ende/simular-diario`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
 
   ejecutarSimulacion: (payload: {
     nombre_simulacion?: string;

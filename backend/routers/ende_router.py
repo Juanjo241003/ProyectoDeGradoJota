@@ -1,0 +1,83 @@
+"""
+Router FastAPI para el Módulo Histórico ENDE (30 medidores y simulación climática directa).
+"""
+from typing import Optional
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
+
+from backend.services.ende_service import (
+    listar_medidores_ende,
+    obtener_historico_medidor_ende,
+    simular_diario_ende,
+    simular_escenario_ende,
+)
+
+router = APIRouter(prefix="/api/ende", tags=["Histórico ENDE"])
+
+
+class EndeSimularEscenarioRequest(BaseModel):
+    consumo_base_kwh: float = Field(..., ge=0.0)
+    mes_base: int = Field(..., ge=1, le=12)
+    mes_objetivo: Optional[int] = Field(default=None, ge=1, le=12)
+    temperatura_c: float = Field(..., ge=10.0, le=50.0)
+    humedad_pct: float = Field(..., ge=10.0, le=100.0)
+    total_base_bs: Optional[float] = Field(default=None, ge=0.0)
+
+
+@router.get("/medidores")
+def get_medidores_ende():
+    """Devuelve los 30 medidores de medidores_ende junto con su resumen histórico."""
+    return listar_medidores_ende()
+
+
+@router.get("/medidores/{codigo_consumidor}/historico")
+def get_historico_medidor_ende(codigo_consumidor: str):
+    """Devuelve la ficha del medidor y la lista cronológica de sus registros mensuales."""
+    res = obtener_historico_medidor_ende(codigo_consumidor)
+    if res is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Medidor con código consumidor '{codigo_consumidor}' no encontrado.",
+        )
+    return res
+
+
+class EndeSimularDiarioRequest(BaseModel):
+    codigo_consumidor: str
+    periodo_base: str
+    consumo_base_kwh: float = Field(..., ge=0.0)
+    mes_base: int = Field(..., ge=1, le=12)
+    mes_objetivo: Optional[int] = Field(default=None, ge=1, le=12)
+    temperatura_c: float = Field(..., ge=10.0, le=50.0)
+    humedad_pct: float = Field(..., ge=10.0, le=100.0)
+    variacion_pct: float = Field(default=12.0, ge=0.0, le=45.0)
+    total_base_bs: Optional[float] = Field(default=None, ge=0.0)
+
+
+@router.post("/simular-diario")
+def post_simular_diario_ende(req: EndeSimularDiarioRequest):
+    """Proyecta el consumo a 30 días de forma determinista y calcula la factura acumulada."""
+    return simular_diario_ende(
+        codigo_consumidor=req.codigo_consumidor,
+        periodo_base=req.periodo_base,
+        consumo_base_kwh=req.consumo_base_kwh,
+        mes_base=req.mes_base,
+        temperatura_c=req.temperatura_c,
+        humedad_pct=req.humedad_pct,
+        mes_objetivo=req.mes_objetivo,
+        variacion_pct=req.variacion_pct,
+        total_base_bs=req.total_base_bs,
+    )
+
+
+@router.post("/simular-escenario")
+def post_simular_escenario_ende(req: EndeSimularEscenarioRequest):
+    """Proyecta el consumo y la factura ENDE bajo un escenario climático dado (Rothfusz)."""
+    return simular_escenario_ende(
+        consumo_base_kwh=req.consumo_base_kwh,
+        mes_base=req.mes_base,
+        temperatura_c=req.temperatura_c,
+        humedad_pct=req.humedad_pct,
+        mes_objetivo=req.mes_objetivo,
+        total_base_bs=req.total_base_bs,
+    )

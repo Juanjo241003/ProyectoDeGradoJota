@@ -1,0 +1,448 @@
+import { useEffect, useState } from 'react';
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { AlertTriangle, CloudSnow, Droplets, Flame, MapPin, Receipt, RotateCcw, Thermometer } from 'lucide-react';
+import { api } from '../api';
+import type {
+  EndeSimulacionDiariaResponse,
+  EscenarioClimatico,
+  MedidorEndeFicha,
+  RegistroEndeMensual,
+} from '../types';
+
+interface Props {
+  medidor: MedidorEndeFicha | null;
+  registroBase: RegistroEndeMensual | null;
+  escenarios: EscenarioClimatico[];
+  refreshKey?: number;
+}
+
+export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refreshKey = 0 }: Props) {
+  const [mesClima, setMesClima] = useState<number | null>(registroBase?.mes ?? 9);
+  const [temperatura, setTemperatura] = useState<number>(26.7);
+  const [humedad, setHumedad] = useState<number>(70.0);
+  const [variacionPct, setVariacionPct] = useState<number>(12);
+  const [simDiaria, setSimDiaria] = useState<EndeSimulacionDiariaResponse | null>(null);
+  const [cargando, setCargando] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const sincronizarMes = (mesNum: number) => {
+    const esc = escenarios.find((e) => e.mes_numero === mesNum);
+    setMesClima(mesNum);
+    if (esc) {
+      setTemperatura(esc.temp_media);
+      setHumedad(esc.humedad_relativa_prom);
+    }
+  };
+
+  useEffect(() => {
+    if (registroBase && escenarios.length > 0) {
+      sincronizarMes(registroBase.mes);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [registroBase?.periodo, medidor?.codigo_consumidor, escenarios.length]);
+
+  useEffect(() => {
+    if (!medidor || !registroBase) return;
+    const timer = setTimeout(() => {
+      setCargando(true);
+      api
+        .simularDiarioEnde({
+          codigo_consumidor: medidor.codigo_consumidor,
+          periodo_base: registroBase.periodo,
+          consumo_base_kwh: registroBase.consumo_kwh,
+          mes_base: registroBase.mes,
+          mes_objetivo: mesClima,
+          temperatura_c: temperatura,
+          humedad_pct: humedad,
+          variacion_pct: variacionPct,
+          total_base_bs: registroBase.total_pagar_bs,
+        })
+        .then((res) => {
+          setSimDiaria(res);
+          setErrorMsg(null);
+        })
+        .catch((err) => setErrorMsg(`Error en simulación diaria: ${String(err)}`))
+        .finally(() => setCargando(false));
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [medidor, registroBase, mesClima, temperatura, humedad, variacionPct, refreshKey]);
+
+  if (!medidor || !registroBase) {
+    return (
+      <div className="bg-white border border-slate-200 rounded-xl p-10 text-center text-sm text-slate-500">
+        Selecciona un medidor y mes en el Dashboard ENDE para iniciar la simulación diaria a 30 días.
+      </div>
+    );
+  }
+
+  const clima = simDiaria?.clima_evaluado;
+  const riesgoColor =
+    clima?.nivel_riesgo === 'Peligro Extremo' || clima?.nivel_riesgo === 'Peligro'
+      ? 'bg-rose-50 border-rose-200 text-rose-800'
+      : clima?.nivel_riesgo === 'Precaución Extrema'
+      ? 'bg-amber-50 border-amber-200 text-amber-800'
+      : clima?.nivel_riesgo === 'Precaución'
+      ? 'bg-yellow-50 border-yellow-200 text-yellow-800'
+      : 'bg-emerald-50 border-emerald-200 text-emerald-800';
+
+  const varPos = (simDiaria?.diferencia_bs ?? 0) > 0.01;
+  const varNeg = (simDiaria?.diferencia_bs ?? 0) < -0.01;
+
+  return (
+    <div className="space-y-5">
+      {/* Ficha resumida del medidor y mes base */}
+      <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-0.5">
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            Medidor Activo (Sincronizado desde Dashboard)
+          </p>
+          <p className="text-base font-bold text-[#0f2942]">
+            Medidor {medidor.numero_medidor} (Cód. {medidor.codigo_consumidor}) · Periodo Base {registroBase.periodo}
+          </p>
+          <p className="text-xs text-slate-600 flex items-center gap-1">
+            <MapPin className="w-3.5 h-3.5 text-slate-400" />
+            {medidor.zona_direccion} · {medidor.ciudad} ({medidor.categoria})
+          </p>
+        </div>
+        <div className="text-right">
+          <p className="text-xs text-slate-500">Consumo Base Real</p>
+          <p className="text-xl font-extrabold text-slate-900">
+            {registroBase.consumo_kwh.toFixed(0)} kWh ·{' '}
+            <span className="text-emerald-700">Bs. {registroBase.total_pagar_bs.toFixed(2)}</span>
+          </p>
+        </div>
+      </div>
+
+      {errorMsg && (
+        <div className="bg-rose-50 border border-rose-200 text-rose-800 rounded-xl px-4 py-2.5 text-xs flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
+      {/* Controles climáticos + Tarjetas comparativas */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        {/* Controles climáticos sincronizados */}
+        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <Thermometer className="w-4 h-4 text-amber-600" />
+              Escenario Climático (Trinidad)
+            </h3>
+            {cargando && <span className="text-xs text-sky-600 font-medium animate-pulse">Calculando 30 días...</span>}
+          </div>
+
+          <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
+            {escenarios.map((esc) => {
+              const active = mesClima === esc.mes_numero;
+              return (
+                <button
+                  key={esc.id}
+                  type="button"
+                  onClick={() => sincronizarMes(esc.mes_numero)}
+                  className={`px-2 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer ${
+                    active
+                      ? 'bg-[#0f2942] border-[#0f2942] text-white'
+                      : 'bg-slate-50 border-slate-200 text-slate-700 hover:border-slate-400'
+                  }`}
+                >
+                  <div>{esc.mes_nombre.slice(0, 3)}</div>
+                  <div className={`text-[10px] ${active ? 'text-sky-200' : 'text-slate-500'}`}>
+                    {esc.temp_media}°C
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setMesClima(null);
+                setTemperatura(23.4);
+                setHumedad(75);
+              }}
+              className="text-xs px-2.5 py-1 rounded-lg bg-sky-50 border border-sky-200 text-sky-800 hover:bg-sky-100 flex items-center gap-1 cursor-pointer"
+            >
+              <CloudSnow className="w-3.5 h-3.5" /> Surazo (23.4°C)
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMesClima(null);
+                setTemperatura(38.0);
+                setHumedad(70);
+              }}
+              className="text-xs px-2.5 py-1 rounded-lg bg-orange-50 border border-orange-200 text-orange-800 hover:bg-orange-100 flex items-center gap-1 cursor-pointer"
+            >
+              <Flame className="w-3.5 h-3.5" /> Ola de Calor 38°C
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMesClima(null);
+                setTemperatura(41.3);
+                setHumedad(70);
+              }}
+              className="text-xs px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 hover:bg-rose-100 flex items-center gap-1 cursor-pointer"
+            >
+              <Flame className="w-3.5 h-3.5" /> Ola Extrema 41.3°C
+            </button>
+            {simDiaria && !simDiaria.mismo_clima_base && (
+              <button
+                type="button"
+                onClick={() => sincronizarMes(registroBase.mes)}
+                className="text-xs px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-300 text-slate-700 hover:bg-slate-200 flex items-center gap-1 cursor-pointer"
+              >
+                <RotateCcw className="w-3 h-3" /> Restaurar mes real
+              </button>
+            )}
+          </div>
+
+          <div className="space-y-3 bg-slate-50 border border-slate-200 rounded-xl p-3">
+            <div>
+              <div className="flex justify-between text-xs mb-1">
+                <span className="text-slate-700 flex items-center gap-1.5">
+                  <Thermometer className="w-3.5 h-3.5 text-amber-600" /> Temperatura ambiente
+                </span>
+                <span className="font-bold text-slate-900">{temperatura.toFixed(1)} °C</span>
+              </div>
+              <input
+                type="range"
+                min={14}
+                max={43}
+                step={0.1}
+                value={temperatura}
+                onChange={(e) => {
+                  setMesClima(null);
+                  setTemperatura(Number(e.target.value));
+                }}
+                className="w-full accent-[#0f2942]"
+              />
+            </div>
+
+            <div>
+              <div className="flex justify-between text-xs mb-1">
+                <span className="text-slate-700 flex items-center gap-1.5">
+                  <Droplets className="w-3.5 h-3.5 text-sky-600" /> Humedad relativa
+                </span>
+                <span className="font-bold text-slate-900">{humedad.toFixed(0)} %</span>
+              </div>
+              <input
+                type="range"
+                min={35}
+                max={95}
+                step={1}
+                value={humedad}
+                onChange={(e) => {
+                  setMesClima(null);
+                  setHumedad(Number(e.target.value));
+                }}
+                className="w-full accent-sky-600"
+              />
+            </div>
+
+            <div>
+              <div className="flex justify-between text-xs mb-1">
+                <span className="text-slate-700">Variabilidad diaria controlada</span>
+                <span className="font-bold text-slate-900">±{variacionPct} %</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={30}
+                step={1}
+                value={variacionPct}
+                onChange={(e) => setVariacionPct(Number(e.target.value))}
+                className="w-full accent-slate-700"
+              />
+            </div>
+          </div>
+
+          {clima && (
+            <div className={`rounded-xl border p-3 ${riesgoColor}`}>
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-[11px] uppercase tracking-wider font-semibold">Índice de Calor (Rothfusz NOAA)</p>
+                  <p className="text-xl font-extrabold">{clima.sensacion_termica_c.toFixed(1)} °C</p>
+                </div>
+                <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-white/70">
+                  {clima.nivel_riesgo}
+                </span>
+              </div>
+              <p className="text-xs mt-1">{clima.efecto_fisiologico}</p>
+            </div>
+          )}
+        </div>
+
+        {/* Tarjetas comparativas: Real vs Proyección 30 días */}
+        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-col justify-between gap-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <Receipt className="w-4 h-4 text-emerald-600" />
+              Factura Real vs. Proyección (30 Días)
+            </h3>
+            {simDiaria && (
+              <span className="text-xs font-semibold text-slate-500">
+                Prom. {simDiaria.promedio_diario_kwh.toFixed(2)} kWh/día
+              </span>
+            )}
+          </div>
+
+          {simDiaria && (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+                  <p className="text-[11px] uppercase font-semibold text-slate-500">
+                    Factura Real ({registroBase.periodo})
+                  </p>
+                  <p className="text-2xl font-extrabold text-slate-900 mt-1">
+                    Bs. {registroBase.total_pagar_bs.toFixed(2)}
+                  </p>
+                  <p className="text-xs text-slate-600 mt-0.5">{registroBase.consumo_kwh.toFixed(0)} kWh</p>
+                </div>
+
+                <div
+                  className={`rounded-xl p-3.5 border ${
+                    simDiaria.mismo_clima_base
+                      ? 'bg-emerald-50 border-emerald-200'
+                      : varPos
+                      ? 'bg-rose-50 border-rose-200'
+                      : 'bg-sky-50 border-sky-200'
+                  }`}
+                >
+                  <p className="text-[11px] uppercase font-semibold text-slate-600">
+                    Proyección Simulada (30 días)
+                  </p>
+                  <p className="text-2xl font-extrabold text-slate-900 mt-1">
+                    Bs. {(simDiaria.mismo_clima_base ? registroBase.total_pagar_bs : simDiaria.total_pagar_bs).toFixed(2)}
+                  </p>
+                  <p className="text-xs mt-0.5 font-semibold">
+                    {simDiaria.mismo_clima_base ? (
+                      <span className="text-emerald-700">
+                        {simDiaria.consumo_proyectado_mensual_kwh.toFixed(1)} kWh (clima real del mes)
+                      </span>
+                    ) : (
+                      <span className={varPos ? 'text-rose-700' : 'text-sky-700'}>
+                        {simDiaria.consumo_proyectado_mensual_kwh.toFixed(1)} kWh ({simDiaria.diferencia_bs >= 0 ? '+' : ''}
+                        Bs. {simDiaria.diferencia_bs.toFixed(2)} / {simDiaria.diferencia_porc >= 0 ? '+' : ''}
+                        {simDiaria.diferencia_porc}%)
+                      </span>
+                    )}
+                  </p>
+                </div>
+              </div>
+
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs space-y-2">
+                <div className="grid grid-cols-3 font-semibold text-slate-500 border-b border-slate-200 pb-1.5">
+                  <span>Concepto</span>
+                  <span className="text-right">Real</span>
+                  <span className="text-right">Proyección 30d</span>
+                </div>
+                <div className="grid grid-cols-3 text-slate-700">
+                  <span>Importe Energía</span>
+                  <span className="text-right">Bs. {registroBase.importe_energia_bs.toFixed(2)}</span>
+                  <span className="text-right font-semibold">
+                    Bs. {(simDiaria.mismo_clima_base ? registroBase.importe_energia_bs : simDiaria.importe_energia_bs).toFixed(2)}
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 text-slate-700">
+                  <span>Alumbrado Público</span>
+                  <span className="text-right">Bs. {registroBase.tasa_alumbrado_bs.toFixed(2)}</span>
+                  <span className="text-right font-semibold">
+                    Bs. {(simDiaria.mismo_clima_base ? registroBase.tasa_alumbrado_bs : simDiaria.tasa_alumbrado_bs).toFixed(2)}
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 text-slate-700">
+                  <span>Aseo Urbano</span>
+                  <span className="text-right">Bs. {registroBase.tasa_aseo_bs.toFixed(2)}</span>
+                  <span className="text-right font-semibold">
+                    Bs. {(simDiaria.mismo_clima_base ? registroBase.tasa_aseo_bs : simDiaria.tasa_aseo_bs).toFixed(2)}
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 border-t border-slate-200 pt-2 font-bold text-sm text-slate-900">
+                  <span>TOTAL</span>
+                  <span className="text-right">Bs. {registroBase.total_pagar_bs.toFixed(2)}</span>
+                  <span className={`text-right ${varPos ? 'text-rose-700' : varNeg ? 'text-sky-700' : 'text-emerald-700'}`}>
+                    Bs. {(simDiaria.mismo_clima_base ? registroBase.total_pagar_bs : simDiaria.total_pagar_bs).toFixed(2)}
+                  </span>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Gráfico diario Día 1 al 30 + Tabla 30 días */}
+      {simDiaria && (
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+          <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+            <div className="mb-3">
+              <h3 className="text-sm font-bold text-slate-900">Consumo Diario Proyectado (Día 1 al Día 30)</h3>
+              <p className="text-xs text-slate-500">
+                Proyección diaria simulada a partir del historial mensual ENDE (suma exacta:{' '}
+                <strong>{simDiaria.consumo_proyectado_mensual_kwh.toFixed(1)} kWh</strong>).
+              </p>
+            </div>
+            <div className="h-72 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={simDiaria.dias} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                  <XAxis dataKey="dia" tick={{ fontSize: 10, fill: '#475569' }} />
+                  <YAxis tick={{ fontSize: 11, fill: '#475569' }} />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: '#ffffff',
+                      borderColor: '#cbd5e1',
+                      borderRadius: '8px',
+                      fontSize: '12px',
+                    }}
+                  />
+                  <Bar dataKey="consumo_kwh" name="Consumo diario (kWh)" fill="#0f2942" radius={[3, 3, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+            <div className="mb-3">
+              <h3 className="text-sm font-bold text-slate-900">Detalle Día a Día (30 Días)</h3>
+              <p className="text-xs text-slate-500">
+                Proyección diaria simulada a partir del historial mensual ENDE.
+              </p>
+            </div>
+            <div className="max-h-72 overflow-y-auto border border-slate-200 rounded-lg">
+              <table className="w-full text-xs text-left">
+                <thead className="bg-slate-50 text-slate-600 border-b border-slate-200 sticky top-0">
+                  <tr>
+                    <th className="py-2 px-3">Día</th>
+                    <th className="py-2 px-3 text-right">Temp. °C</th>
+                    <th className="py-2 px-3 text-right">Consumo kWh</th>
+                    <th className="py-2 px-3 text-right">Acumulado kWh</th>
+                    <th className="py-2 px-3 text-right">Costo Acum. Bs.</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-slate-700">
+                  {simDiaria.dias.map((d) => (
+                    <tr key={d.dia} className="hover:bg-slate-50">
+                      <td className="py-1.5 px-3 font-medium">Día {d.dia}</td>
+                      <td className="py-1.5 px-3 text-right">{d.temperatura_c.toFixed(1)} °C</td>
+                      <td className="py-1.5 px-3 text-right font-semibold text-[#0f2942]">
+                        {d.consumo_kwh.toFixed(2)}
+                      </td>
+                      <td className="py-1.5 px-3 text-right">{d.acumulado_kwh.toFixed(2)}</td>
+                      <td className="py-1.5 px-3 text-right font-medium text-emerald-700">
+                        Bs. {d.costo_acumulado_bs.toFixed(2)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

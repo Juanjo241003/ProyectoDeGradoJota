@@ -13,6 +13,7 @@ venv/
 
 # Facturas PDF reales de terceros (privacidad)
 Facturas/
+ConsumoElectricos/
 
 # Mantener la base de datos calibrada para despliegue inmediato en Render
 !simulador_trinidad.db
