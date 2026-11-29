@@ -28,41 +28,58 @@ interface Props {
   refreshKey?: number;
 }
 
+const MESES_CORTO: Record<number, string> = {
+  1: 'Ene', 2: 'Feb', 3: 'Mar', 4: 'Abr',
+  5: 'May', 6: 'Jun', 7: 'Jul', 8: 'Ago',
+  9: 'Sep', 10: 'Oct', 11: 'Nov', 12: 'Dic',
+};
+
 export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refreshKey = 0 }: Props) {
+  const [anioObjetivo, setAnioObjetivo] = useState<2026 | 2027>(2027);
   const [mesClima, setMesClima] = useState<number | null>(registroBase?.mes ?? 9);
-  const [temperatura, setTemperatura] = useState<number>(registroBase?.temperatura_historica_c ?? 26.7);
+  const [temperatura, setTemperatura] = useState<number>(
+    Number(((registroBase?.temperatura_historica_c ?? 26.7) + 1.2).toFixed(1))
+  );
   const [humedad, setHumedad] = useState<number>(registroBase?.humedad_historica_pct ?? 70.0);
   const [variacionPct, setVariacionPct] = useState<number>(12);
   const [simDiaria, setSimDiaria] = useState<EndeSimulacionDiariaResponse | null>(null);
   const [cargando, setCargando] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const aplicarClimaObjetivo = (mesNum: number, anioObj: 2026 | 2027) => {
+    const esc = escenarios.find((e) => e.mes_numero === mesNum);
+    const base2026Temp = esc ? esc.temp_media : (registroBase?.temperatura_historica_c ?? 27.0);
+    const base2026Hum = esc ? esc.humedad_relativa_prom : (registroBase?.humedad_historica_pct ?? 75.0);
+
+    setMesClima(mesNum);
+    setAnioObjetivo(anioObj);
+    if (anioObj === 2027) {
+      setTemperatura(Math.min(43, Number((base2026Temp + 1.2).toFixed(1))));
+      setHumedad(base2026Hum);
+    } else {
+      setTemperatura(base2026Temp);
+      setHumedad(base2026Hum);
+    }
+  };
+
   const restaurarClimaHistorico = () => {
     if (!registroBase) return;
     setMesClima(registroBase.mes);
+    setAnioObjetivo(registroBase.anio <= 2026 ? 2026 : 2027);
     setTemperatura(registroBase.temperatura_historica_c);
     setHumedad(registroBase.humedad_historica_pct);
   };
 
   const sincronizarMes = (mesNum: number) => {
-    if (registroBase && mesNum === registroBase.mes) {
-      restaurarClimaHistorico();
-      return;
-    }
-    const esc = escenarios.find((e) => e.mes_numero === mesNum);
-    setMesClima(mesNum);
-    if (esc) {
-      setTemperatura(esc.temp_media);
-      setHumedad(esc.humedad_relativa_prom);
-    }
+    aplicarClimaObjetivo(mesNum, anioObjetivo);
   };
 
   useEffect(() => {
-    if (registroBase) {
-      restaurarClimaHistorico();
+    if (registroBase && escenarios.length > 0) {
+      aplicarClimaObjetivo(registroBase.mes, 2027);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [registroBase?.periodo, medidor?.codigo_consumidor]);
+  }, [registroBase?.periodo, medidor?.codigo_consumidor, escenarios.length]);
 
   useEffect(() => {
     if (!medidor || !registroBase) return;
@@ -78,6 +95,7 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
           temperatura_base_c: registroBase.temperatura_historica_c,
           humedad_base_pct: registroBase.humedad_historica_pct,
           mes_objetivo: mesClima,
+          anio_objetivo: anioObjetivo,
           temperatura_c: temperatura,
           humedad_pct: humedad,
           variacion_pct: variacionPct,
@@ -91,7 +109,7 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
         .finally(() => setCargando(false));
     }, 150);
     return () => clearTimeout(timer);
-  }, [medidor, registroBase, mesClima, temperatura, humedad, variacionPct, refreshKey]);
+  }, [medidor, registroBase, mesClima, anioObjetivo, temperatura, humedad, variacionPct, refreshKey]);
 
   if (!medidor || !registroBase) {
     return (
@@ -141,18 +159,20 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
         </div>
       </div>
 
-      {/* Bloque comparativo explícito: Mes Histórico Base vs Escenario Proyectado */}
+      {/* Bloque comparativo explícito: Histórico (Mes/Año) vs Proyección (Mes/Año) */}
       {simDiaria && (
         <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3">
           <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] gap-3 items-center">
-            <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1.5">
               <p className="text-[11px] font-bold uppercase text-slate-500">
-                Mes Histórico Base ({registroBase.periodo})
+                Histórico ({MESES_CORTO[registroBase.mes]}/{registroBase.anio})
               </p>
-              <div className="mt-1.5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
-                <span className="text-lg font-extrabold text-amber-700">
-                  {simDiaria.sensacion_termica_base_c.toFixed(1)} °C <span className="text-xs font-normal">HI</span>
-                </span>
+              <p className="text-xs text-slate-600">
+                Temp. media: <strong>{registroBase.temperatura_historica_c.toFixed(1)} °C</strong> · Humedad:{' '}
+                <strong>{registroBase.humedad_historica_pct.toFixed(0)}%</strong> · HI:{' '}
+                <strong className="text-amber-700">{simDiaria.sensacion_termica_base_c.toFixed(1)} °C</strong>
+              </p>
+              <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
                 <span className="text-lg font-extrabold text-slate-900">
                   {registroBase.consumo_kwh.toFixed(0)} kWh
                 </span>
@@ -167,7 +187,7 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
             </div>
 
             <div
-              className={`rounded-xl p-3.5 border ${
+              className={`rounded-xl p-3.5 border space-y-1.5 ${
                 simDiaria.mismo_clima_base
                   ? 'bg-emerald-50 border-emerald-200'
                   : varPos
@@ -176,7 +196,9 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
               }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[11px] font-bold uppercase text-slate-600">Escenario Proyectado</p>
+                <p className="text-[11px] font-bold uppercase text-slate-600">
+                  Proyección ({MESES_CORTO[mesClima ?? registroBase.mes]}/{anioObjetivo})
+                </p>
                 {!simDiaria.mismo_clima_base && (
                   <span
                     className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
@@ -191,11 +213,12 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
                   </span>
                 )}
               </div>
-              <div className="mt-1.5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
-                <span className="text-lg font-extrabold text-amber-800">
-                  {simDiaria.sensacion_termica_proyectada_c.toFixed(1)} °C{' '}
-                  <span className="text-xs font-normal">HI</span>
-                </span>
+              <p className="text-xs text-slate-700">
+                Temp. media: <strong>{temperatura.toFixed(1)} °C</strong> · Humedad:{' '}
+                <strong>{humedad.toFixed(0)}%</strong> · HI:{' '}
+                <strong className="text-amber-800">{simDiaria.sensacion_termica_proyectada_c.toFixed(1)} °C</strong>
+              </p>
+              <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
                 <span className="text-lg font-extrabold text-slate-900">
                   {simDiaria.consumo_proyectado_mensual_kwh.toFixed(1)} kWh
                 </span>
@@ -205,6 +228,15 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
               </div>
             </div>
           </div>
+
+          {anioObjetivo === 2027 && (
+            <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-lg px-3 py-2 text-xs flex items-center gap-2">
+              <Info className="w-4 h-4 text-amber-600 shrink-0" />
+              <span>
+                Proyección 2027 calculada a partir del clima histórico 2026 + tendencia térmica (+1.2 °C), ajustable por el usuario.
+              </span>
+            </div>
+          )}
 
           {simDiaria.mismo_clima_base ? (
             <div className="bg-sky-50 border border-sky-200 text-sky-900 rounded-lg px-3 py-2 text-xs flex items-center gap-2">
@@ -233,12 +265,29 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* Controles climáticos sincronizados */}
         <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
               <Thermometer className="w-4 h-4 text-amber-600" />
               Escenario Climático (Trinidad)
             </h3>
-            {cargando && <span className="text-xs text-sky-600 font-medium animate-pulse">Calculando 30 días...</span>}
+            <div className="flex items-center gap-2">
+              <label htmlFor="anio-proyectar" className="text-xs font-semibold text-slate-600">
+                Año a proyectar:
+              </label>
+              <select
+                id="anio-proyectar"
+                value={anioObjetivo}
+                onChange={(e) => {
+                  const nextAnio = Number(e.target.value) as 2026 | 2027;
+                  aplicarClimaObjetivo(mesClima ?? registroBase.mes, nextAnio);
+                }}
+                className="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1 text-xs font-bold text-[#0f2942] focus:outline-none focus:border-[#0f2942]"
+              >
+                <option value={2026}>2026</option>
+                <option value={2027}>2027</option>
+              </select>
+              {cargando && <span className="text-xs text-sky-600 font-medium animate-pulse">Calculando 30 días...</span>}
+            </div>
           </div>
 
           <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">

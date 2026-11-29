@@ -48,6 +48,7 @@ export const api = {
     consumo_base_kwh: number;
     mes_base: number;
     mes_objetivo?: number | null;
+    anio_objetivo?: number;
     temperatura_c: number;
     humedad_pct: number;
     total_base_bs?: number;
@@ -66,6 +67,7 @@ export const api = {
     temperatura_base_c?: number;
     humedad_base_pct?: number;
     mes_objetivo?: number | null;
+    anio_objetivo?: number;
     temperatura_c: number;
     humedad_pct: number;
     variacion_pct?: number;

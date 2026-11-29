@@ -19,6 +19,7 @@ class EndeSimularEscenarioRequest(BaseModel):
     consumo_base_kwh: float = Field(..., ge=0.0)
     mes_base: int = Field(..., ge=1, le=12)
     mes_objetivo: Optional[int] = Field(default=None, ge=1, le=12)
+    anio_objetivo: Optional[int] = Field(default=None, ge=2025, le=2035)
     temperatura_c: float = Field(..., ge=10.0, le=50.0)
     humedad_pct: float = Field(..., ge=10.0, le=100.0)
     total_base_bs: Optional[float] = Field(default=None, ge=0.0)
@@ -51,6 +52,7 @@ class EndeSimularDiarioRequest(BaseModel):
     temperatura_base_c: Optional[float] = Field(default=None, ge=10.0, le=50.0)
     humedad_base_pct: Optional[float] = Field(default=None, ge=10.0, le=100.0)
     mes_objetivo: Optional[int] = Field(default=None, ge=1, le=12)
+    anio_objetivo: Optional[int] = Field(default=None, ge=2025, le=2035)
     temperatura_c: float = Field(..., ge=10.0, le=50.0)
     humedad_pct: float = Field(..., ge=10.0, le=100.0)
     variacion_pct: float = Field(default=12.0, ge=0.0, le=45.0)
@@ -68,6 +70,7 @@ def post_simular_diario_ende(req: EndeSimularDiarioRequest):
         temperatura_c=req.temperatura_c,
         humedad_pct=req.humedad_pct,
         mes_objetivo=req.mes_objetivo,
+        anio_objetivo=req.anio_objetivo,
         variacion_pct=req.variacion_pct,
         total_base_bs=req.total_base_bs,
         anio_base=req.anio_base,

@@ -4,9 +4,12 @@ import {
   BarChart3,
   CalendarClock,
   Database,
+  Gauge,
   LayoutDashboard,
+  Receipt,
   Settings,
   Sliders,
+  Thermometer,
   Zap,
 } from 'lucide-react';
 import { api } from './api';
@@ -14,7 +17,6 @@ import type {
   EquipoCatalogo,
   EquipoUsuario,
   EscenarioClimatico,
-  HistoricoMesResponse,
   HogarHistoricoResponse,
   HogarMedidorResumen,
   MedidorEndeHistoricoResponse,
@@ -91,9 +93,6 @@ export function App() {
   const [tarifaDignidad, setTarifaDignidad] = useState(false);
 
   const [mesSeleccionado, setMesSeleccionado] = useState<number | null>(1);
-  const [mesHistorico, setMesHistorico] = useState<number>(1);
-  const [historicoMes, setHistoricoMes] = useState<HistoricoMesResponse | null>(null);
-  const [cargandoMes, setCargandoMes] = useState(false);
   const [temperatura, setTemperatura] = useState<number>(27.7);
   const [humedad, setHumedad] = useState<number>(79.3);
   const [diasMes, setDiasMes] = useState<number>(30);
@@ -125,7 +124,6 @@ export function App() {
         const ene = escs.find((e) => e.mes_numero === 1) || escs[0];
         if (ene) {
           setMesSeleccionado(ene.mes_numero);
-          setMesHistorico(ene.mes_numero);
           setTemperatura(ene.temp_media);
           setHumedad(ene.humedad_relativa_prom);
         }
@@ -160,21 +158,6 @@ export function App() {
     historicoEnde?.registros.find((r) => r.periodo === periodoEndeSel) ||
     historicoEnde?.registros[0] ||
     null;
-
-  // Histórico por mes (Módulo Electrodomésticos)
-  useEffect(() => {
-    setCargandoMes(true);
-    api
-      .getHistoricoMes(mesHistorico)
-      .then((res) => setHistoricoMes(res))
-      .catch((err) => setErrorBackend(`Error al cargar histórico del mes ${mesHistorico}: ${String(err)}`))
-      .finally(() => setCargandoMes(false));
-  }, [mesHistorico]);
-
-  const mesHistoricoNombre =
-    escenarios.find((e) => e.mes_numero === mesHistorico)?.mes_nombre ||
-    historicoMes?.mes_nombre ||
-    'Enero';
 
   const handleSeleccionarMedidor = useCallback(async (codigo: string) => {
     setMedidorSeleccionado(codigo);
@@ -389,8 +372,77 @@ export function App() {
           )}
 
           {seccion === 'electrodomesticos' && (
-            <div className="bg-slate-950 rounded-2xl p-4 sm:p-5">
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+            <div className="space-y-5">
+              {/* Fila 1: 4 Tarjetas KPI arriba */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+                  <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase">
+                    <span>Factura Mensual Estimada</span>
+                    <Receipt className="w-4 h-4 text-emerald-600" />
+                  </div>
+                  <p className="text-3xl font-extrabold text-emerald-700 mt-2">
+                    Bs. {simulacion ? simulacion.facturacion.total_factura_bs.toFixed(2) : '—'}
+                  </p>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Incluye alumbrado (13.82%) y aseo urbano
+                  </p>
+                </div>
+
+                <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+                  <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase">
+                    <span>Consumo Total</span>
+                    <Zap className="w-4 h-4 text-sky-600" />
+                  </div>
+                  <p className="text-3xl font-extrabold text-slate-900 mt-2">
+                    {simulacion ? simulacion.consumo_total_kwh : '—'}{' '}
+                    <span className="text-sm font-semibold text-sky-700">kWh/mes</span>
+                  </p>
+                  <p className="text-xs text-slate-500 mt-1">
+                    {equipos.length} {equipos.length === 1 ? 'equipo activo' : 'equipos activos'} ({diasMes} días)
+                  </p>
+                </div>
+
+                <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+                  <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase">
+                    <span>Bloque Tarifario Alcanzado</span>
+                    <Gauge className="w-4 h-4 text-[#0f2942]" />
+                  </div>
+                  <div className="mt-2">
+                    <span
+                      className={`inline-block text-xs font-bold px-2.5 py-1 rounded-full border ${
+                        !simulacion
+                          ? 'bg-slate-100 text-slate-600 border-slate-200'
+                          : simulacion.consumo_total_kwh > 500
+                          ? 'bg-rose-50 text-rose-700 border-rose-200'
+                          : simulacion.facturacion.advertencia_salto_bloque
+                          ? 'bg-amber-50 text-amber-800 border-amber-200'
+                          : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      }`}
+                    >
+                      {simulacion ? simulacion.facturacion.bloque_alcanzado : '—'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-500 mt-2 truncate">
+                    {simulacion?.facturacion.advertencia_salto_bloque || 'Rango estable sin salto crítico'}
+                  </p>
+                </div>
+
+                <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+                  <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase">
+                    <span>Sensación Térmica</span>
+                    <Thermometer className="w-4 h-4 text-amber-600" />
+                  </div>
+                  <p className="text-3xl font-extrabold text-amber-700 mt-2">
+                    {simulacion ? `${simulacion.clima_evaluado.sensacion_termica_c.toFixed(1)} °C` : '—'}
+                  </p>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Rothfusz NOAA · {simulacion?.clima_evaluado.nivel_riesgo || '—'}
+                  </p>
+                </div>
+              </div>
+
+              {/* Fila 2: 2 Columnas amplias (Configuración) */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
                 <PanelInventario
                   catalogo={catalogo}
                   equipos={equipos}
@@ -402,9 +454,6 @@ export function App() {
                   historicoMedidor={historicoMedidor}
                   cargandoMedidor={cargandoMedidor}
                   onSelectMedidor={handleSeleccionarMedidor}
-                  mesHistoricoNombre={mesHistoricoNombre}
-                  historicoMes={historicoMes}
-                  cargandoMes={cargandoMes}
                 />
                 <PanelEscenarios
                   escenarios={escenarios}
@@ -416,7 +465,6 @@ export function App() {
                   cargando={cargandoSim}
                   onSelectMes={(esc) => {
                     setMesSeleccionado(esc.mes_numero);
-                    setMesHistorico(esc.mes_numero);
                     setTemperatura(esc.temp_media);
                     setHumedad(esc.humedad_relativa_prom);
                   }}
@@ -430,8 +478,10 @@ export function App() {
                   }}
                   onChangeDias={setDiasMes}
                 />
-                <PanelEconomico simulacion={simulacion} simFrio={simFrio} simCalor={simCalor} />
               </div>
+
+              {/* Fila 3: 2 Columnas amplias (Gráficos y Factura) */}
+              <PanelEconomico simulacion={simulacion} simFrio={simFrio} simCalor={simCalor} />
             </div>
           )}
 

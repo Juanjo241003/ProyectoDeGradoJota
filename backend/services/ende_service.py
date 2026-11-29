@@ -251,6 +251,7 @@ def simular_diario_ende(
     temperatura_c: float,
     humedad_pct: float,
     mes_objetivo: Optional[int] = None,
+    anio_objetivo: Optional[int] = None,
     variacion_pct: float = 12.0,
     total_base_bs: Optional[float] = None,
     anio_base: Optional[int] = None,
@@ -273,7 +274,7 @@ def simular_diario_ende(
     )
 
     seed_str = (
-        f"{codigo_consumidor}|{periodo_base}|{mes_objetivo or 'custom'}|"
+        f"{codigo_consumidor}|{periodo_base}|{anio_objetivo or 'auto'}|{mes_objetivo or 'custom'}|"
         f"{temperatura_c:.1f}|{humedad_pct:.0f}|{variacion_pct:.1f}"
     )
     seed_int = int(hashlib.sha256(seed_str.encode("utf-8")).hexdigest()[:16], 16)
