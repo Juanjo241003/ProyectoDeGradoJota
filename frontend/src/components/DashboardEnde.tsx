@@ -175,15 +175,19 @@ export function DashboardEnde({
             {/* KPI 3: Clima del Mes en Trinidad */}
             <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
               <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase">
-                <span>Clima en Trinidad</span>
+                <span>
+                  Clima ({registroActivo ? `${MESES_CORTO[registroActivo.mes]}/${registroActivo.anio}` : 'Trinidad'})
+                </span>
                 <Thermometer className="w-4 h-4 text-amber-600" />
               </div>
-              <p className="text-3xl font-extrabold text-slate-900 mt-2">
-                {climaMes ? `${climaMes.temp_media.toFixed(1)} °C` : '—'}
+              <p className="text-3xl font-extrabold text-amber-700 mt-2">
+                {registroActivo ? `${registroActivo.sensacion_termica_historica_c.toFixed(1)} °C` : '—'}
               </p>
               <p className="mt-2 text-xs text-slate-600">
-                {climaMes
-                  ? `Índice Calor Rothfusz máx: ${climaMes.sensacion_termica_max.toFixed(1)} °C (${climaMes.humedad_relativa_prom}% HR)`
+                {registroActivo
+                  ? `Sensación Térmica (Rothfusz) · Temp. media ${registroActivo.temperatura_historica_c.toFixed(1)} °C (${registroActivo.humedad_historica_pct.toFixed(0)}% HR)`
+                  : climaMes
+                  ? `Temp. media ${climaMes.temp_media.toFixed(1)} °C`
                   : 'Sin datos climáticos'}
               </p>
             </div>
@@ -309,6 +313,7 @@ export function DashboardEnde({
                 <thead className="bg-slate-50 text-slate-600 border-y border-slate-200">
                   <tr>
                     <th className="py-2 px-3">Periodo</th>
+                    <th className="py-2 px-3 text-right">Sens. Térmica</th>
                     <th className="py-2 px-3 text-right">kWh</th>
                     <th className="py-2 px-3 text-right">Energía (Bs.)</th>
                     <th className="py-2 px-3 text-right">Alumbrado (Bs.)</th>
@@ -329,6 +334,9 @@ export function DashboardEnde({
                         }`}
                       >
                         <td className="py-2 px-3">{r.periodo}</td>
+                        <td className="py-2 px-3 text-right text-amber-700 font-medium">
+                          {r.sensacion_termica_historica_c.toFixed(1)} °C
+                        </td>
                         <td className="py-2 px-3 text-right">{r.consumo_kwh.toFixed(0)}</td>
                         <td className="py-2 px-3 text-right">Bs. {r.importe_energia_bs.toFixed(2)}</td>
                         <td className="py-2 px-3 text-right">Bs. {r.tasa_alumbrado_bs.toFixed(2)}</td>

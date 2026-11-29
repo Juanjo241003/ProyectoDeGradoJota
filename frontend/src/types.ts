@@ -190,6 +190,9 @@ export interface RegistroEndeMensual {
   tasa_aseo_bs: number;
   total_pagar_bs: number;
   origen: string;
+  temperatura_historica_c: number;
+  humedad_historica_pct: number;
+  sensacion_termica_historica_c: number;
 }
 
 export interface MedidorEndeHistoricoResponse {
@@ -242,9 +245,15 @@ export interface EndeSimulacionDiariaResponse {
     nivel_riesgo: string;
     efecto_fisiologico: string;
   };
+  sensacion_termica_base_c: number;
+  sensacion_termica_proyectada_c: number;
+  delta_sensacion_termica_c: number;
   consumo_base_kwh: number;
   consumo_proyectado_mensual_kwh: number;
   promedio_diario_kwh: number;
+  delta_kwh: number;
+  delta_bs: number;
+  delta_pct: number;
   diferencia_kwh: number;
   importe_energia_bs: number;
   tasa_alumbrado_bs: number;
@@ -253,6 +262,7 @@ export interface EndeSimulacionDiariaResponse {
   diferencia_bs: number;
   diferencia_porc: number;
   bloque_alcanzado: string;
+  explicacion_termica: string;
   dias: DiaSimuladoEnde[];
 }
 

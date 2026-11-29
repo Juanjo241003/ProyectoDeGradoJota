@@ -1,6 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { AlertTriangle, CloudSnow, Droplets, Flame, MapPin, Receipt, RotateCcw, Thermometer } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowRight,
+  CloudSnow,
+  Droplets,
+  Flame,
+  Info,
+  MapPin,
+  Receipt,
+  RotateCcw,
+  Thermometer,
+  TrendingUp,
+} from 'lucide-react';
 import { api } from '../api';
 import type {
   EndeSimulacionDiariaResponse,
@@ -18,14 +30,25 @@ interface Props {
 
 export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refreshKey = 0 }: Props) {
   const [mesClima, setMesClima] = useState<number | null>(registroBase?.mes ?? 9);
-  const [temperatura, setTemperatura] = useState<number>(26.7);
-  const [humedad, setHumedad] = useState<number>(70.0);
+  const [temperatura, setTemperatura] = useState<number>(registroBase?.temperatura_historica_c ?? 26.7);
+  const [humedad, setHumedad] = useState<number>(registroBase?.humedad_historica_pct ?? 70.0);
   const [variacionPct, setVariacionPct] = useState<number>(12);
   const [simDiaria, setSimDiaria] = useState<EndeSimulacionDiariaResponse | null>(null);
   const [cargando, setCargando] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const restaurarClimaHistorico = () => {
+    if (!registroBase) return;
+    setMesClima(registroBase.mes);
+    setTemperatura(registroBase.temperatura_historica_c);
+    setHumedad(registroBase.humedad_historica_pct);
+  };
+
   const sincronizarMes = (mesNum: number) => {
+    if (registroBase && mesNum === registroBase.mes) {
+      restaurarClimaHistorico();
+      return;
+    }
     const esc = escenarios.find((e) => e.mes_numero === mesNum);
     setMesClima(mesNum);
     if (esc) {
@@ -35,11 +58,11 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
   };
 
   useEffect(() => {
-    if (registroBase && escenarios.length > 0) {
-      sincronizarMes(registroBase.mes);
+    if (registroBase) {
+      restaurarClimaHistorico();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [registroBase?.periodo, medidor?.codigo_consumidor, escenarios.length]);
+  }, [registroBase?.periodo, medidor?.codigo_consumidor]);
 
   useEffect(() => {
     if (!medidor || !registroBase) return;
@@ -51,6 +74,9 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
           periodo_base: registroBase.periodo,
           consumo_base_kwh: registroBase.consumo_kwh,
           mes_base: registroBase.mes,
+          anio_base: registroBase.anio,
+          temperatura_base_c: registroBase.temperatura_historica_c,
+          humedad_base_pct: registroBase.humedad_historica_pct,
           mes_objetivo: mesClima,
           temperatura_c: temperatura,
           humedad_pct: humedad,
@@ -105,13 +131,96 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
           </p>
         </div>
         <div className="text-right">
-          <p className="text-xs text-slate-500">Consumo Base Real</p>
-          <p className="text-xl font-extrabold text-slate-900">
-            {registroBase.consumo_kwh.toFixed(0)} kWh ·{' '}
-            <span className="text-emerald-700">Bs. {registroBase.total_pagar_bs.toFixed(2)}</span>
+          <p className="text-xs text-slate-500">Sensación Térmica Histórica ({registroBase.periodo})</p>
+          <p className="text-xl font-extrabold text-amber-700">
+            {registroBase.sensacion_termica_historica_c.toFixed(1)} °C{' '}
+            <span className="text-xs font-normal text-slate-500">
+              (Temp. {registroBase.temperatura_historica_c.toFixed(1)}°C)
+            </span>
           </p>
         </div>
       </div>
+
+      {/* Bloque comparativo explícito: Mes Histórico Base vs Escenario Proyectado */}
+      {simDiaria && (
+        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3">
+          <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] gap-3 items-center">
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+              <p className="text-[11px] font-bold uppercase text-slate-500">
+                Mes Histórico Base ({registroBase.periodo})
+              </p>
+              <div className="mt-1.5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                <span className="text-lg font-extrabold text-amber-700">
+                  {simDiaria.sensacion_termica_base_c.toFixed(1)} °C <span className="text-xs font-normal">HI</span>
+                </span>
+                <span className="text-lg font-extrabold text-slate-900">
+                  {registroBase.consumo_kwh.toFixed(0)} kWh
+                </span>
+                <span className="text-lg font-extrabold text-emerald-700">
+                  Bs. {registroBase.total_pagar_bs.toFixed(2)}
+                </span>
+              </div>
+            </div>
+
+            <div className="hidden md:flex items-center justify-center px-2">
+              <ArrowRight className="w-5 h-5 text-slate-400" />
+            </div>
+
+            <div
+              className={`rounded-xl p-3.5 border ${
+                simDiaria.mismo_clima_base
+                  ? 'bg-emerald-50 border-emerald-200'
+                  : varPos
+                  ? 'bg-rose-50 border-rose-200'
+                  : 'bg-sky-50 border-sky-200'
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[11px] font-bold uppercase text-slate-600">Escenario Proyectado</p>
+                {!simDiaria.mismo_clima_base && (
+                  <span
+                    className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                      varPos ? 'bg-rose-600 text-white' : 'bg-sky-700 text-white'
+                    }`}
+                  >
+                    {simDiaria.delta_sensacion_termica_c >= 0 ? '+' : ''}
+                    {simDiaria.delta_sensacion_termica_c.toFixed(1)} °C ·{' '}
+                    {simDiaria.delta_kwh >= 0 ? '+' : ''}
+                    {simDiaria.delta_kwh.toFixed(1)} kWh ·{' '}
+                    {simDiaria.delta_bs >= 0 ? '+' : ''}Bs. {simDiaria.delta_bs.toFixed(2)}
+                  </span>
+                )}
+              </div>
+              <div className="mt-1.5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                <span className="text-lg font-extrabold text-amber-800">
+                  {simDiaria.sensacion_termica_proyectada_c.toFixed(1)} °C{' '}
+                  <span className="text-xs font-normal">HI</span>
+                </span>
+                <span className="text-lg font-extrabold text-slate-900">
+                  {simDiaria.consumo_proyectado_mensual_kwh.toFixed(1)} kWh
+                </span>
+                <span className="text-lg font-extrabold text-[#0f2942]">
+                  Bs. {(simDiaria.mismo_clima_base ? registroBase.total_pagar_bs : simDiaria.total_pagar_bs).toFixed(2)}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {simDiaria.mismo_clima_base ? (
+            <div className="bg-sky-50 border border-sky-200 text-sky-900 rounded-lg px-3 py-2 text-xs flex items-center gap-2">
+              <Info className="w-4 h-4 text-sky-600 shrink-0" />
+              <span>
+                Estás viendo el escenario base (mismo clima histórico); selecciona otro mes,{' '}
+                <strong>&ldquo;Proyección Año Siguiente (+1.5 °C)&rdquo;</strong> o sube la temperatura para ver el aumento en la factura.
+              </span>
+            </div>
+          ) : (
+            <p className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+              {simDiaria.explicacion_termica}
+            </p>
+          )}
+        </div>
+      )}
 
       {errorMsg && (
         <div className="bg-rose-50 border border-rose-200 text-rose-800 rounded-xl px-4 py-2.5 text-xs flex items-center gap-2">
@@ -160,6 +269,17 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
               type="button"
               onClick={() => {
                 setMesClima(null);
+                setTemperatura(Math.min(43, Number((registroBase.temperatura_historica_c + 1.5).toFixed(1))));
+                setHumedad(Math.min(95, Math.round(registroBase.humedad_historica_pct + 1)));
+              }}
+              className="text-xs px-2.5 py-1 rounded-lg bg-[#0f2942] text-white hover:bg-[#163a5c] font-semibold flex items-center gap-1 cursor-pointer shadow-sm"
+            >
+              <TrendingUp className="w-3.5 h-3.5 text-amber-300" /> Proyección Año Siguiente (+1.5 °C)
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMesClima(null);
                 setTemperatura(23.4);
                 setHumedad(75);
               }}
@@ -192,7 +312,7 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
             {simDiaria && !simDiaria.mismo_clima_base && (
               <button
                 type="button"
-                onClick={() => sincronizarMes(registroBase.mes)}
+                onClick={restaurarClimaHistorico}
                 className="text-xs px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-300 text-slate-700 hover:bg-slate-200 flex items-center gap-1 cursor-pointer"
               >
                 <RotateCcw className="w-3 h-3" /> Restaurar mes real
