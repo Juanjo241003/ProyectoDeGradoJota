@@ -1,4 +1,5 @@
 import { Thermometer, Droplets, Calendar, Flame, CloudSnow } from 'lucide-react';
+import { AyudaTooltip } from './AyudaTooltip';
 import type { EscenarioClimatico, SimulacionResponse } from '../types';
 
 interface Props {
@@ -179,8 +180,12 @@ export function PanelEscenarios({
         <div className={`rounded-xl border p-3.5 ${riesgoColor}`}>
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-[11px] uppercase tracking-wider font-semibold opacity-80">
+              <p className="text-[11px] uppercase tracking-wider font-semibold opacity-80 flex items-center gap-1">
                 Índice de Calor (Rothfusz NOAA)
+                <AyudaTooltip
+                  titulo="Sensación Térmica (Rothfusz)"
+                  texto="Combina temperatura y humedad para reflejar el calor real que siente el cuerpo y exige más al aire acondicionado."
+                />
               </p>
               <p className="text-2xl font-extrabold">{clima.sensacion_termica_c.toFixed(1)} °C</p>
             </div>
@@ -193,12 +198,18 @@ export function PanelEscenarios({
       )}
 
       {/* Desglose por equipo y ciclo de trabajo */}
-      {simulacion && (
-        <div className="border-t border-slate-200 pt-3">
-          <div className="flex items-center justify-between text-xs text-slate-600 mb-2">
-            <span>Consumo mensual proyectado</span>
-            <span className="text-base font-bold text-[#0f2942]">{simulacion.consumo_total_kwh} kWh</span>
-          </div>
+      <div className="border-t border-slate-200 pt-3">
+        <div className="flex items-center justify-between text-xs text-slate-600 mb-2">
+          <span>Consumo mensual proyectado</span>
+          <span className="text-base font-bold text-[#0f2942]">
+            {simulacion ? `${simulacion.consumo_total_kwh} kWh` : '0.0 kWh'}
+          </span>
+        </div>
+        {!simulacion || simulacion.detalle_equipos.length === 0 ? (
+          <p className="text-xs text-slate-500 text-center py-3 bg-slate-50 rounded-lg border border-dashed border-slate-200">
+            Sin equipos activos para calcular consumo.
+          </p>
+        ) : (
           <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
             {simulacion.detalle_equipos.map((d, idx) => (
               <div
@@ -222,8 +233,8 @@ export function PanelEscenarios({
               </div>
             ))}
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

@@ -9,6 +9,7 @@ import {
   YAxis,
 } from 'recharts';
 import { AlertTriangle, CheckCircle2, Receipt, TrendingUp, Zap } from 'lucide-react';
+import { AyudaTooltip } from './AyudaTooltip';
 import type { SimulacionResponse } from '../types';
 
 interface Props {
@@ -47,10 +48,73 @@ function GaugeBloque({ kwh, bloque }: { kwh: number; bloque: string }) {
 }
 
 export function PanelEconomico({ simulacion, simFrio, simCalor }: Props) {
-  if (!simulacion) {
+  const sinEquipos = !simulacion || simulacion.detalle_equipos.length === 0;
+
+  if (sinEquipos) {
     return (
-      <div className="bg-white border border-slate-200 rounded-xl p-8 text-center text-sm text-slate-500 shadow-sm">
-        Agrega electrodomésticos para ver los gráficos de consumo y la factura proyectada.
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+        {/* Columna Izquierda vacía */}
+        <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col gap-4 shadow-sm">
+          <div>
+            <span className="text-xs font-semibold uppercase tracking-wider text-sky-700">
+              Análisis de Consumo
+            </span>
+            <h3 className="text-lg font-bold text-[#0f2942] flex items-center gap-2">
+              <Zap className="w-5 h-5 text-sky-600" />
+              Consumo por Electrodoméstico (kWh y %)
+            </h3>
+          </div>
+          <div className="bg-slate-50 border border-dashed border-slate-300 rounded-xl p-10 text-center text-xs text-slate-600">
+            Agrega al menos un electrodoméstico arriba para visualizar el consumo por equipo.
+          </div>
+        </div>
+
+        {/* Columna Derecha en cero */}
+        <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col gap-4 shadow-sm">
+          <div>
+            <span className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
+              Facturación Estimada
+            </span>
+            <h3 className="text-lg font-bold text-[#0f2942] flex items-center gap-2">
+              <Receipt className="w-5 h-5 text-emerald-600" />
+              Desglose de Factura ENDE DELBENI
+            </h3>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
+              <p className="text-[11px] text-slate-500 uppercase tracking-wider font-bold">
+                Total Mensual Estimado
+              </p>
+              <p className="text-3xl font-extrabold text-[#0f2942] mt-1">Bs. 0.00</p>
+              <p className="text-xs text-slate-500 mt-1">0.0 kWh</p>
+            </div>
+            <GaugeBloque kwh={0} bloque="Sin equipos activos" />
+          </div>
+
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2 text-xs">
+            <div className="flex justify-between text-slate-600">
+              <span>Energía Neta (bloques AETN 666/2023)</span>
+              <span className="font-semibold">Bs. 0.00</span>
+            </div>
+            <div className="flex justify-between text-slate-600">
+              <span>Alumbrado Público (13.82%)</span>
+              <span className="font-semibold">Bs. 0.00</span>
+            </div>
+            <div className="flex justify-between text-slate-600">
+              <span>Tasa de Aseo Urbano (por tramo)</span>
+              <span className="font-semibold">Bs. 0.00</span>
+            </div>
+            <div className="flex justify-between text-[#0f2942] font-extrabold border-t border-slate-200 pt-2 text-sm">
+              <span>TOTAL A PAGAR</span>
+              <span>Bs. 0.00</span>
+            </div>
+          </div>
+
+          <p className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 leading-relaxed">
+            Sin equipos cargados para simular. En un medidor real activo con 0 kWh, ENDE DELBENI factura igualmente el cargo mínimo (primeros 20 kWh), alumbrado público y aseo urbano.
+          </p>
+        </div>
       </div>
     );
   }
@@ -260,9 +324,16 @@ export function PanelEconomico({ simulacion, simFrio, simCalor }: Props) {
 
         {/* Tabla limpia de Bloques Tarifarios */}
         <div className="overflow-x-auto">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-            Bloques Tarifarios AETN 666/2023
-          </p>
+          <div className="flex items-center justify-between mb-1.5">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1">
+              Bloques Tarifarios AETN 666/2023
+              <AyudaTooltip
+                titulo="Bloque Tarifario / Salto de Bloque"
+                texto="En ENDE DELBENI el precio por kWh sube por escalones (20, 100, 200, 500 kWh), por lo que cruzar un límite encarece la factura."
+              />
+            </p>
+            <span className="text-[11px] text-slate-400 sm:hidden">Desliza horizontalmente →</span>
+          </div>
           <table className="w-full text-[11px] text-left">
             <thead className="bg-slate-50 text-slate-600 border-y border-slate-200">
               <tr>

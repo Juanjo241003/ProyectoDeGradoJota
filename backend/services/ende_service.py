@@ -254,6 +254,9 @@ def simular_diario_ende(
     anio_objetivo: Optional[int] = None,
     variacion_pct: float = 12.0,
     total_base_bs: Optional[float] = None,
+    importe_energia_base_bs: Optional[float] = None,
+    tasa_alumbrado_base_bs: Optional[float] = None,
+    tasa_aseo_base_bs: Optional[float] = None,
     anio_base: Optional[int] = None,
     temperatura_base_c: Optional[float] = None,
     humedad_base_pct: Optional[float] = None,
@@ -315,14 +318,33 @@ def simular_diario_ende(
 
     fact_base = calcular_factura_ende_delbeni(consumo_base_kwh)
     fact_final = calcular_factura_ende_delbeni(consumo_mensual_kwh)
-    if total_base_bs is None:
-        total_base = fact_base["total_factura_bs"]
-    else:
-        total_base = float(total_base_bs)
+    total_base = float(total_base_bs) if total_base_bs is not None else fact_base["total_factura_bs"]
 
     hi_proyectado = round(float(clima_obj["sensacion_termica_c"]), 1)
     diferencia_kwh = round(consumo_mensual_kwh - float(consumo_base_kwh), 1)
-    diferencia_bs = round(fact_final["total_factura_bs"] - total_base, 2)
+
+    # Delta tarifario consistente AETN 666/2023 respecto al mismo motor tarifario
+    delta_energia = round(fact_final["energia_facturada_bs"] - fact_base["energia_facturada_bs"], 2)
+    delta_alumbrado = round(fact_final["alumbrado_publico_bs"] - fact_base["alumbrado_publico_bs"], 2)
+    delta_aseo = round(fact_final["aseo_urbano_bs"] - fact_base["aseo_urbano_bs"], 2)
+    diferencia_bs = round(fact_final["total_factura_bs"] - fact_base["total_factura_bs"], 2)
+
+    energia_proy_bs = (
+        round(float(importe_energia_base_bs) + delta_energia, 2)
+        if importe_energia_base_bs is not None
+        else fact_final["energia_facturada_bs"]
+    )
+    alumbrado_proy_bs = (
+        round(float(tasa_alumbrado_base_bs) + delta_alumbrado, 2)
+        if tasa_alumbrado_base_bs is not None
+        else fact_final["alumbrado_publico_bs"]
+    )
+    aseo_proy_bs = (
+        round(float(tasa_aseo_base_bs) + delta_aseo, 2)
+        if tasa_aseo_base_bs is not None
+        else fact_final["aseo_urbano_bs"]
+    )
+    total_proy_bs = round(total_base + diferencia_bs, 2) if total_base_bs is not None else fact_final["total_factura_bs"]
     diferencia_porc = round((diferencia_bs / max(0.01, total_base)) * 100.0, 1)
 
     if mismo_clima:
@@ -352,10 +374,10 @@ def simular_diario_ende(
         "delta_bs": diferencia_bs,
         "delta_pct": diferencia_porc,
         "diferencia_kwh": diferencia_kwh,
-        "importe_energia_bs": fact_final["energia_facturada_bs"],
-        "tasa_alumbrado_bs": fact_final["alumbrado_publico_bs"],
-        "tasa_aseo_bs": fact_final["aseo_urbano_bs"],
-        "total_pagar_bs": fact_final["total_factura_bs"],
+        "importe_energia_bs": energia_proy_bs,
+        "tasa_alumbrado_bs": alumbrado_proy_bs,
+        "tasa_aseo_bs": aseo_proy_bs,
+        "total_pagar_bs": total_proy_bs,
         "diferencia_bs": diferencia_bs,
         "diferencia_porc": diferencia_porc,
         "bloque_alcanzado": fact_final["bloque_alcanzado"],

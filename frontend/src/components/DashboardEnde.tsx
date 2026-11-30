@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   Area,
   Bar,
@@ -11,7 +12,8 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Calendar, Gauge, MapPin, Receipt, Thermometer, TrendingUp } from 'lucide-react';
+import { Calendar, Gauge, MapPin, Receipt, Search, Thermometer, TrendingUp } from 'lucide-react';
+import { AyudaTooltip } from './AyudaTooltip';
 import type {
   EscenarioClimatico,
   MedidorEndeHistoricoResponse,
@@ -46,6 +48,18 @@ export function DashboardEnde({
   escenarios,
   cargando,
 }: Props) {
+  const [busqueda, setBusqueda] = useState('');
+
+  const termino = busqueda.trim().toLowerCase();
+  const medidoresFiltrados = termino
+    ? medidores.filter(
+        (m) =>
+          m.codigo_consumidor.toLowerCase().includes(termino) ||
+          m.numero_medidor.toLowerCase().includes(termino) ||
+          m.zona_direccion.toLowerCase().includes(termino)
+      )
+    : medidores;
+
   const medidorResumen = medidores.find((m) => m.codigo_consumidor === codigoSel);
   const registros = historico?.registros || [];
   const registroActivo: RegistroEndeMensual | null =
@@ -64,10 +78,42 @@ export function DashboardEnde({
     <div className="space-y-5">
       {/* Barra superior de selección */}
       <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 items-end">
-          <div className="lg:col-span-2">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-end">
+          <div className="lg:col-span-4">
+            <label htmlFor="dash-buscar-medidor" className="block text-xs font-semibold text-slate-600 mb-1">
+              Buscar medidor ({medidoresFiltrados.length} de {medidores.length} medidores)
+            </label>
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                id="dash-buscar-medidor"
+                type="text"
+                value={busqueda}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setBusqueda(val);
+                  const t = val.trim().toLowerCase();
+                  if (t) {
+                    const match = medidores.find(
+                      (m) =>
+                        m.codigo_consumidor.toLowerCase().includes(t) ||
+                        m.numero_medidor.toLowerCase().includes(t) ||
+                        m.zona_direccion.toLowerCase().includes(t)
+                    );
+                    if (match && match.codigo_consumidor !== codigoSel) {
+                      onSelectCodigo(match.codigo_consumidor);
+                    }
+                  }
+                }}
+                placeholder="Código, N° medidor o zona..."
+                className="w-full bg-slate-50 border border-slate-300 rounded-lg pl-8 pr-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#0f2942]"
+              />
+            </div>
+          </div>
+
+          <div className="lg:col-span-5">
             <label htmlFor="dash-medidor" className="block text-xs font-semibold text-slate-600 mb-1">
-              Medidor ENDE DELBENI ({medidores.length} medidores registrados)
+              Medidor ENDE DELBENI ({medidoresFiltrados.length} medidores)
             </label>
             <select
               id="dash-medidor"
@@ -75,15 +121,19 @@ export function DashboardEnde({
               onChange={(e) => onSelectCodigo(e.target.value)}
               className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 font-medium focus:outline-none focus:border-[#0f2942]"
             >
-              {medidores.map((m) => (
-                <option key={m.codigo_consumidor} value={m.codigo_consumidor}>
-                  Medidor {m.numero_medidor} (Cód. {m.codigo_consumidor}) — {m.zona_direccion}
-                </option>
-              ))}
+              {medidoresFiltrados.length === 0 ? (
+                <option value={codigoSel}>Sin coincidencias para &ldquo;{busqueda}&rdquo;</option>
+              ) : (
+                medidoresFiltrados.map((m) => (
+                  <option key={m.codigo_consumidor} value={m.codigo_consumidor}>
+                    Medidor {m.numero_medidor} (Cód. {m.codigo_consumidor}) — {m.zona_direccion}
+                  </option>
+                ))
+              )}
             </select>
           </div>
 
-          <div>
+          <div className="lg:col-span-3">
             <label htmlFor="dash-mes" className="block text-xs font-semibold text-slate-600 mb-1">
               Mes del Historial ({registros.length} periodos)
             </label>
@@ -175,8 +225,12 @@ export function DashboardEnde({
             {/* KPI 3: Clima del Mes en Trinidad */}
             <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
               <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase">
-                <span>
+                <span className="flex items-center gap-1">
                   Clima ({registroActivo ? `${MESES_CORTO[registroActivo.mes]}/${registroActivo.anio}` : 'Trinidad'})
+                  <AyudaTooltip
+                    titulo="Sensación Térmica (Rothfusz)"
+                    texto="Combina temperatura y humedad para reflejar el calor real que siente el cuerpo y exige más al aire acondicionado."
+                  />
                 </span>
                 <Thermometer className="w-4 h-4 text-amber-600" />
               </div>
@@ -305,9 +359,12 @@ export function DashboardEnde({
 
           {/* Tabla inferior limpia: Historial completo de 13 meses */}
           <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
-            <h3 className="text-sm font-bold text-slate-900 mb-3">
-              Historial Completo del Medidor ({registros.length} meses)
-            </h3>
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-sm font-bold text-slate-900">
+                Historial Completo del Medidor ({registros.length} meses)
+              </h3>
+              <span className="text-[11px] text-slate-400 sm:hidden">Desliza horizontalmente →</span>
+            </div>
             <div className="overflow-x-auto">
               <table className="w-full text-xs text-left">
                 <thead className="bg-slate-50 text-slate-600 border-y border-slate-200">

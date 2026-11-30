@@ -74,6 +74,34 @@ def listar_catalogo_equipos():
 @router.post("/simulacion/ejecutar")
 def ejecutar_simulacion(req: SimulacionRequest):
     """Ejecuta la simulación termodinámica y económica bajo el pliego ENDE DELBENI AETN 666/2023"""
+    if not req.equipos:
+        clima = calcular_indice_calor_rothfusz(req.temperatura_celsius, req.humedad_relativa)
+        return {
+            "clima_evaluado": clima,
+            "consumo_total_kwh": 0.0,
+            "consumo_desagregado_kwh": {
+                "aire_acondicionado": 0.0,
+                "refrigeracion": 0.0,
+                "ventilacion": 0.0,
+                "base": 0.0,
+            },
+            "facturacion": {
+                "consumo_kwh": 0.0,
+                "factor_indexacion_aplicado": 1.133,
+                "energia_neta_bs": 0.0,
+                "es_elegible_tarifa_dignidad": True,
+                "descuento_tarifa_dignidad_bs": 0.0,
+                "energia_facturada_bs": 0.0,
+                "alumbrado_publico_bs": 0.0,
+                "aseo_urbano_bs": 0.0,
+                "total_factura_bs": 0.0,
+                "bloque_alcanzado": "Sin equipos activos",
+                "advertencia_salto_bloque": None,
+                "desglose_por_bloques": [],
+            },
+            "detalle_equipos": [],
+        }
+
     equipos_dict = [eq.model_dump() for eq in req.equipos]
     resultado = simular_consumo_hogar(
         equipos_usuario=equipos_dict,

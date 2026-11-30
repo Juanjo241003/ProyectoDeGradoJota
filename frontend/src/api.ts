@@ -27,21 +27,36 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+async function fetchJsonRetry<T>(url: string, intentos = 3, pausaMs = 3000): Promise<T> {
+  let ultimoError: unknown;
+  for (let i = 0; i < intentos; i++) {
+    try {
+      return await fetchJson<T>(url);
+    } catch (err) {
+      ultimoError = err;
+      if (i < intentos - 1) {
+        await new Promise((resolve) => setTimeout(resolve, pausaMs));
+      }
+    }
+  }
+  throw ultimoError instanceof Error ? ultimoError : new Error(String(ultimoError));
+}
+
 export const api = {
-  getEscenarios: () => fetchJson<EscenarioClimatico[]>(`${API_BASE}/clima/escenarios`),
-  getCatalogoEquipos: () => fetchJson<EquipoCatalogo[]>(`${API_BASE}/equipos/catalogo`),
-  getTarifaVigente: () => fetchJson<TarifaVigenteResponse>(`${API_BASE}/tarifas/vigente`),
-  getValidacionMape: () => fetchJson<ValidacionMapeResponse>(`${API_BASE}/validacion/mape`),
-  getHogares: () => fetchJson<HogarMedidorResumen[]>(`${API_BASE}/hogares`),
+  getEscenarios: () => fetchJsonRetry<EscenarioClimatico[]>(`${API_BASE}/clima/escenarios`),
+  getCatalogoEquipos: () => fetchJsonRetry<EquipoCatalogo[]>(`${API_BASE}/equipos/catalogo`),
+  getTarifaVigente: () => fetchJsonRetry<TarifaVigenteResponse>(`${API_BASE}/tarifas/vigente`),
+  getValidacionMape: () => fetchJsonRetry<ValidacionMapeResponse>(`${API_BASE}/validacion/mape`),
+  getHogares: () => fetchJsonRetry<HogarMedidorResumen[]>(`${API_BASE}/hogares`),
   getHistoricoHogar: (medidor: string) =>
-    fetchJson<HogarHistoricoResponse>(`${API_BASE}/hogares/${encodeURIComponent(medidor)}/historico`),
+    fetchJsonRetry<HogarHistoricoResponse>(`${API_BASE}/hogares/${encodeURIComponent(medidor)}/historico`),
   getHistoricoMes: (mes: number) =>
-    fetchJson<HistoricoMesResponse>(`${API_BASE}/hogares/historico-mes/${mes}`),
+    fetchJsonRetry<HistoricoMesResponse>(`${API_BASE}/hogares/historico-mes/${mes}`),
 
   // Módulo Histórico ENDE (30 medidores)
-  getMedidoresEnde: () => fetchJson<MedidorEndeResumen[]>(`${API_BASE}/ende/medidores`),
+  getMedidoresEnde: () => fetchJsonRetry<MedidorEndeResumen[]>(`${API_BASE}/ende/medidores`),
   getHistoricoMedidorEnde: (codigoConsumidor: string) =>
-    fetchJson<MedidorEndeHistoricoResponse>(
+    fetchJsonRetry<MedidorEndeHistoricoResponse>(
       `${API_BASE}/ende/medidores/${encodeURIComponent(codigoConsumidor)}/historico`
     ),
   simularEscenarioEnde: (payload: {
@@ -72,6 +87,9 @@ export const api = {
     humedad_pct: number;
     variacion_pct?: number;
     total_base_bs?: number;
+    importe_energia_base_bs?: number;
+    tasa_alumbrado_base_bs?: number;
+    tasa_aseo_base_bs?: number;
   }) =>
     fetchJson<EndeSimulacionDiariaResponse>(`${API_BASE}/ende/simular-diario`, {
       method: 'POST',

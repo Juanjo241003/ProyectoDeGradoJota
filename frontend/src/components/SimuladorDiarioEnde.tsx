@@ -2,17 +2,20 @@ import { useEffect, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import {
   AlertTriangle,
+  ArrowDown,
   ArrowRight,
   CloudSnow,
   Droplets,
   Flame,
   Info,
+  Lightbulb,
   MapPin,
   Receipt,
   RotateCcw,
   Thermometer,
   TrendingUp,
 } from 'lucide-react';
+import { AyudaTooltip } from './AyudaTooltip';
 import { api } from '../api';
 import type {
   EndeSimulacionDiariaResponse,
@@ -100,6 +103,9 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
           humedad_pct: humedad,
           variacion_pct: variacionPct,
           total_base_bs: registroBase.total_pagar_bs,
+          importe_energia_base_bs: registroBase.importe_energia_bs,
+          tasa_alumbrado_base_bs: registroBase.tasa_alumbrado_bs,
+          tasa_aseo_base_bs: registroBase.tasa_aseo_bs,
         })
         .then((res) => {
           setSimDiaria(res);
@@ -162,7 +168,7 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
       {/* Bloque comparativo explícito: Histórico (Mes/Año) vs Proyección (Mes/Año) */}
       {simDiaria && (
         <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3">
-          <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] gap-3 items-center">
+          <div className="grid grid-cols-1 lg:grid-cols-[1fr_auto_1fr] gap-3 items-center">
             <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1.5">
               <p className="text-[11px] font-bold uppercase text-slate-500">
                 Histórico ({MESES_CORTO[registroBase.mes]}/{registroBase.anio})
@@ -182,8 +188,9 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
               </div>
             </div>
 
-            <div className="hidden md:flex items-center justify-center px-2">
-              <ArrowRight className="w-5 h-5 text-slate-400" />
+            <div className="flex items-center justify-center py-1 lg:px-2">
+              <ArrowDown className="w-5 h-5 text-slate-400 lg:hidden" />
+              <ArrowRight className="w-5 h-5 text-slate-400 hidden lg:block" />
             </div>
 
             <div
@@ -229,21 +236,24 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
             </div>
           </div>
 
-          {anioObjetivo === 2027 && (
-            <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-lg px-3 py-2 text-xs flex items-center gap-2">
-              <Info className="w-4 h-4 text-amber-600 shrink-0" />
-              <span>
-                Proyección 2027 calculada a partir del clima histórico 2026 + tendencia térmica (+1.2 °C), ajustable por el usuario.
-              </span>
-            </div>
-          )}
-
           {simDiaria.mismo_clima_base ? (
             <div className="bg-sky-50 border border-sky-200 text-sky-900 rounded-lg px-3 py-2 text-xs flex items-center gap-2">
               <Info className="w-4 h-4 text-sky-600 shrink-0" />
               <span>
                 Estás viendo el escenario base (mismo clima histórico); selecciona otro mes,{' '}
                 <strong>&ldquo;Proyección Año Siguiente (+1.5 °C)&rdquo;</strong> o sube la temperatura para ver el aumento en la factura.
+              </span>
+            </div>
+          ) : anioObjetivo === 2027 ? (
+            <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-lg px-3 py-2 text-xs flex items-start gap-2">
+              <Info className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <span>
+                Escenario cálido 2027: clima base histórico 2026 + anomalía térmica (+1.2 °C, ref. variabilidad cálida / IPCC; ajustable). Variación en Sensación Térmica Rothfusz:{' '}
+                <strong>
+                  {simDiaria.delta_sensacion_termica_c >= 0 ? '+' : ''}
+                  {simDiaria.delta_sensacion_termica_c.toFixed(1)} °C
+                </strong>
+                . {simDiaria.explicacion_termica.includes('Salto de bloque') ? simDiaria.explicacion_termica.split('Salto de bloque')[1].replace(/^/, 'Salto de bloque') : ''}
               </span>
             </div>
           ) : (
@@ -290,9 +300,13 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
             </div>
           </div>
 
-          <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
+          <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-1.5">
             {escenarios.map((esc) => {
               const active = mesClima === esc.mes_numero;
+              const tempBtn =
+                anioObjetivo === 2027
+                  ? Math.min(43, Number((esc.temp_media + 1.2).toFixed(1)))
+                  : esc.temp_media;
               return (
                 <button
                   key={esc.id}
@@ -306,7 +320,7 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
                 >
                   <div>{esc.mes_nombre.slice(0, 3)}</div>
                   <div className={`text-[10px] ${active ? 'text-sky-200' : 'text-slate-500'}`}>
-                    {esc.temp_media}°C
+                    {tempBtn.toFixed(1)}°C
                   </div>
                 </button>
               );
@@ -387,7 +401,7 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
                   setMesClima(null);
                   setTemperatura(Number(e.target.value));
                 }}
-                className="w-full accent-[#0f2942]"
+                className="w-full h-3 py-1 accent-[#0f2942] cursor-pointer"
               />
             </div>
 
@@ -408,7 +422,7 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
                   setMesClima(null);
                   setHumedad(Number(e.target.value));
                 }}
-                className="w-full accent-sky-600"
+                className="w-full h-3 py-1 accent-sky-600 cursor-pointer"
               />
             </div>
 
@@ -424,7 +438,7 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
                 step={1}
                 value={variacionPct}
                 onChange={(e) => setVariacionPct(Number(e.target.value))}
-                className="w-full accent-slate-700"
+                className="w-full h-3 py-1 accent-slate-700 cursor-pointer"
               />
             </div>
           </div>
@@ -433,7 +447,13 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
             <div className={`rounded-xl border p-3 ${riesgoColor}`}>
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-[11px] uppercase tracking-wider font-semibold">Índice de Calor (Rothfusz NOAA)</p>
+                  <p className="text-[11px] uppercase tracking-wider font-semibold flex items-center gap-1">
+                    Índice de Calor (Rothfusz NOAA)
+                    <AyudaTooltip
+                      titulo="Sensación Térmica (Rothfusz)"
+                      texto="Combina temperatura y humedad para reflejar el calor real que siente el cuerpo y exige más al aire acondicionado."
+                    />
+                  </p>
                   <p className="text-xl font-extrabold">{clima.sensacion_termica_c.toFixed(1)} °C</p>
                 </div>
                 <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-white/70">
@@ -538,6 +558,65 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
                   </span>
                 </div>
               </div>
+
+              {/* Consejo automático de ahorro */}
+              {(() => {
+                const proyKwh = simDiaria.consumo_proyectado_mensual_kwh;
+                const baseKwh = registroBase.consumo_kwh;
+                const totalProyBs = simDiaria.mismo_clima_base ? registroBase.total_pagar_bs : simDiaria.total_pagar_bs;
+                const escalones = [100, 200, 500];
+                const escalonSuperado = escalones.find((lim) => baseKwh <= lim && proyKwh > lim);
+                const escalonCercano = escalones.find((lim) => proyKwh > lim && proyKwh - lim <= 25);
+                const escalonProximo = escalones.find((lim) => proyKwh <= lim && lim - proyKwh <= 25);
+                const umbralAlerta = escalonSuperado ?? escalonCercano;
+                const ahorroTipBs = (totalProyBs * 0.12).toFixed(2);
+
+                return (
+                  <div
+                    className={`rounded-xl border p-3.5 text-xs flex items-start gap-2.5 ${
+                      umbralAlerta || varPos
+                        ? 'bg-amber-50 border-amber-200 text-amber-950'
+                        : 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                    }`}
+                  >
+                    <Lightbulb
+                      className={`w-4 h-4 shrink-0 mt-0.5 ${
+                        umbralAlerta || varPos ? 'text-amber-600' : 'text-emerald-600'
+                      }`}
+                    />
+                    <div className="space-y-1">
+                      <p className="font-bold">Consejo automático de ahorro</p>
+                      {umbralAlerta ? (
+                        <p>
+                          Superaste el límite de <strong>{umbralAlerta} kWh</strong>. Reduce{' '}
+                          <strong>{(proyKwh - umbralAlerta).toFixed(1)} kWh</strong> este mes para mantenerte en el
+                          bloque tarifario más económico.
+                        </p>
+                      ) : escalonProximo ? (
+                        <p>
+                          Estás a solo <strong>{(escalonProximo - proyKwh).toFixed(1)} kWh</strong> de saltar al
+                          siguiente bloque ({escalonProximo} kWh). Modera el uso en horas pico para evitar el recargo.
+                        </p>
+                      ) : null}
+                      {varPos ? (
+                        <p>
+                          En Trinidad, fija el aire acondicionado en <strong>24 °C</strong>, limpia los filtros y apoya
+                          con ventilador de techo/pie para reducir ~10–15% el consumo de enfriamiento (ahorro estimado:{' '}
+                          <strong>~Bs. {ahorroTipBs}/mes</strong>).
+                        </p>
+                      ) : (
+                        !umbralAlerta &&
+                        !escalonProximo && (
+                          <p>
+                            Tu consumo proyectado se mantiene controlado. Mantén el A/C en 24 °C y aprovecha la
+                            ventilación natural en horas frescas para conservar una factura estable.
+                          </p>
+                        )
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
             </>
           )}
         </div>
@@ -575,13 +654,16 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
           </div>
 
           <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
-            <div className="mb-3">
-              <h3 className="text-sm font-bold text-slate-900">Detalle Día a Día (30 Días)</h3>
-              <p className="text-xs text-slate-500">
-                Proyección diaria simulada a partir del historial mensual ENDE.
-              </p>
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">Detalle Día a Día (30 Días)</h3>
+                <p className="text-xs text-slate-500">
+                  Proyección diaria simulada a partir del historial mensual ENDE.
+                </p>
+              </div>
+              <span className="text-[11px] text-slate-400 sm:hidden shrink-0">Desliza horizontalmente →</span>
             </div>
-            <div className="max-h-72 overflow-y-auto border border-slate-200 rounded-lg">
+            <div className="max-h-72 overflow-y-auto overflow-x-auto border border-slate-200 rounded-lg">
               <table className="w-full text-xs text-left">
                 <thead className="bg-slate-50 text-slate-600 border-b border-slate-200 sticky top-0">
                   <tr>

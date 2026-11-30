@@ -3,6 +3,7 @@ import { BarChart3, Download, Settings, Table2 } from 'lucide-react';
 import { api } from '../api';
 import type { MedidorEndeHistoricoResponse, MedidorEndeResumen, ValidacionMapeResponse } from '../types';
 import { PanelCientifico } from './PanelCientifico';
+import { AyudaTooltip } from './AyudaTooltip';
 
 interface Props {
   medidores: MedidorEndeResumen[];
@@ -138,8 +139,14 @@ export function DatosValidacionView({
               : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
-          <BarChart3 className="w-4 h-4" /> Tribunal View (Validación 150 Facturas)
+          <BarChart3 className="w-4 h-4" /> Tribunal View (Validación MAPE)
         </button>
+        <div className="flex items-center px-1">
+          <AyudaTooltip
+            titulo="¿Qué es MAPE?"
+            texto="Es el porcentaje de error promedio entre lo estimado y las facturas reales (menor porcentaje = mayor precisión)."
+          />
+        </div>
         <button
           type="button"
           onClick={() => setSubTab('tarifas')}
@@ -186,7 +193,11 @@ export function DatosValidacionView({
           </div>
 
           {historico && (
-            <div className="overflow-x-auto border border-slate-200 rounded-lg">
+            <>
+              <div className="flex justify-end sm:hidden">
+                <span className="text-[11px] text-slate-400">Desliza horizontalmente →</span>
+              </div>
+              <div className="overflow-x-auto border border-slate-200 rounded-lg">
               <table className="w-full text-xs text-left">
                 <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
                   <tr>
@@ -215,15 +226,14 @@ export function DatosValidacionView({
                   ))}
                 </tbody>
               </table>
-            </div>
+              </div>
+            </>
           )}
         </div>
       )}
 
       {subTab === 'tribunal' && (
-        <div className="bg-slate-950 rounded-2xl p-4">
-          <PanelCientifico data={validacion} cargando={cargandoVal} onRecargar={onRecargarVal} />
-        </div>
+        <PanelCientifico data={validacion} cargando={cargandoVal} onRecargar={onRecargarVal} />
       )}
 
       {subTab === 'tarifas' && (

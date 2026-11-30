@@ -81,25 +81,25 @@ export function ModalAdminTarifas({ open, onClose, onSaved }: Props) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-xl w-full p-5 shadow-2xl max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+    <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="bg-white border border-slate-200 rounded-2xl max-w-xl w-full p-5 shadow-2xl max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
           <div className="flex items-center gap-2">
-            <Settings className="w-5 h-5 text-cyan-400" />
+            <Settings className="w-5 h-5 text-[#0f2942]" />
             <div>
-              <h3 className="text-base font-bold text-white">Administración Tarifaria (SQLite)</h3>
-              <p className="text-xs text-slate-400">
+              <h3 className="text-base font-bold text-[#0f2942]">Administración Tarifaria (SQLite)</h3>
+              <p className="text-xs text-slate-500">
                 {tarifa?.pliego.nombre_resolucion || 'Pliego ENDE DELBENI AETN 666/2023'}
               </p>
             </div>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-white cursor-pointer">
+          <button onClick={onClose} className="text-slate-400 hover:text-slate-700 cursor-pointer">
             <X className="w-5 h-5" />
           </button>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4 text-xs">
-          <label className="flex flex-col gap-1 text-slate-300">
+          <label className="flex flex-col gap-1 text-slate-700 font-medium">
             Factor Indexación
             <input
               type="number"
@@ -107,10 +107,10 @@ export function ModalAdminTarifas({ open, onClose, onSaved }: Props) {
               step={0.001}
               value={factorIdx}
               onChange={(e) => setFactorIdx(Number(e.target.value))}
-              className="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white"
+              className="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-900"
             />
           </label>
-          <label className="flex flex-col gap-1 text-slate-300">
+          <label className="flex flex-col gap-1 text-slate-700 font-medium">
             Cargo Mínimo Base (Bs.)
             <input
               type="number"
@@ -118,10 +118,10 @@ export function ModalAdminTarifas({ open, onClose, onSaved }: Props) {
               step={0.01}
               value={cargoMin}
               onChange={(e) => setCargoMin(Number(e.target.value))}
-              className="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white"
+              className="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-900"
             />
           </label>
-          <label className="flex flex-col gap-1 text-slate-300">
+          <label className="flex flex-col gap-1 text-slate-700 font-medium">
             Alumbrado Público (%)
             <input
               type="number"
@@ -130,16 +130,19 @@ export function ModalAdminTarifas({ open, onClose, onSaved }: Props) {
               step={0.01}
               value={tasaAlumb}
               onChange={(e) => setTasaAlumb(Number(e.target.value))}
-              className="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white"
+              className="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1.5 text-slate-900"
             />
           </label>
         </div>
 
         <div className="space-y-2 mb-4">
-          <p className="text-xs font-semibold text-slate-400 uppercase">Tarifas base por bloque (Bs/kWh)</p>
+          <p className="text-xs font-bold text-slate-600 uppercase">Tarifas base por bloque (Bs/kWh)</p>
           {bloques.map((b, idx) => (
-            <div key={b.numero_bloque} className="flex items-center justify-between gap-3 bg-slate-950/70 border border-slate-800 rounded-lg px-3 py-2 text-xs">
-              <span className="text-slate-200">{b.nombre_bloque}</span>
+            <div
+              key={b.numero_bloque}
+              className="flex items-center justify-between gap-3 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs"
+            >
+              <span className="text-slate-800 font-medium">{b.nombre_bloque}</span>
               <input
                 type="number"
                 min={0.0001}
@@ -150,14 +153,14 @@ export function ModalAdminTarifas({ open, onClose, onSaved }: Props) {
                   next[idx] = { ...b, costo_kwh_bs: Number(e.target.value) };
                   setBloques(next);
                 }}
-                className="w-28 bg-slate-900 border border-slate-700 rounded-md px-2 py-1 text-right text-white"
+                className="w-28 bg-white border border-slate-300 rounded-md px-2 py-1 text-right text-slate-900 font-semibold"
               />
             </div>
           ))}
         </div>
 
         {mensaje && (
-          <p className="text-xs text-cyan-300 bg-cyan-500/10 border border-cyan-500/30 rounded-lg px-3 py-2 mb-3">
+          <p className="text-xs text-sky-900 bg-sky-50 border border-sky-200 rounded-lg px-3 py-2 mb-3">
             {mensaje}
           </p>
         )}
@@ -166,7 +169,7 @@ export function ModalAdminTarifas({ open, onClose, onSaved }: Props) {
           <button
             type="button"
             onClick={onClose}
-            className="px-3.5 py-2 rounded-lg text-xs bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer"
+            className="px-3.5 py-2 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer"
           >
             Cerrar
           </button>
@@ -174,7 +177,7 @@ export function ModalAdminTarifas({ open, onClose, onSaved }: Props) {
             type="button"
             disabled={guardando}
             onClick={handleGuardar}
-            className="px-4 py-2 rounded-lg text-xs font-semibold bg-cyan-500 hover:bg-cyan-400 text-slate-950 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            className="px-4 py-2 rounded-lg text-xs font-semibold bg-[#0f2942] hover:bg-[#163a5c] text-white flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             <Save className="w-4 h-4" />
             {guardando ? 'Guardando...' : 'Guardar en SQLite'}
