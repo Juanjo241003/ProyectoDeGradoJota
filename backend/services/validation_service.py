@@ -528,7 +528,7 @@ def ejecutar_validacion_cientifica_mape() -> Dict[str, Any]:
                 f"En contraste, la estimación por electrodomésticos sin encuesta de campo arroja {mape_depurado_kwh}% MAPE depurado "
                 f"en kWh ({mape_depurado_bs}% en Bs.) sobre {len(errores_depurados_bs)} facturas válidas (bruto: {mape_bruto_kwh}% kWh / "
                 f"{mape_bruto_bs}% Bs.), demostrando empíricamente la necesidad de trabajar con el historial real de los 30 medidores "
-                f"ENDE para proyecciones climáticas y reservar la simulación por artefactos para viviendas con inventario físico conocido."
+                f"domiciliarios de Trinidad para proyecciones climáticas y reservar la simulación por artefactos para viviendas con inventario físico conocido."
             )
 
         # Validación Nivel 1: Hogar Piloto (Hogar Muestra 04 - Medidor115) con inventario físico real

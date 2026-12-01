@@ -89,7 +89,7 @@ export function ModalAdminTarifas({ open, onClose, onSaved }: Props) {
             <div>
               <h3 className="text-base font-bold text-[#0f2942]">Administración Tarifaria (SQLite)</h3>
               <p className="text-xs text-slate-500">
-                {tarifa?.pliego.nombre_resolucion || 'Pliego ENDE DELBENI AETN 666/2023'}
+                {tarifa?.pliego.nombre_resolucion || 'Pliego Tarifario Domiciliario AETN 666/2023'}
               </p>
             </div>
           </div>

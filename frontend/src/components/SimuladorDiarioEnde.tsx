@@ -6,12 +6,15 @@ import {
   ArrowRight,
   CloudSnow,
   Droplets,
+  FileEdit,
   Flame,
+  Gauge,
   Info,
   Lightbulb,
   MapPin,
   Receipt,
   RotateCcw,
+  ShieldCheck,
   Thermometer,
   TrendingUp,
 } from 'lucide-react';
@@ -37,7 +40,25 @@ const MESES_CORTO: Record<number, string> = {
   9: 'Sep', 10: 'Oct', 11: 'Nov', 12: 'Dic',
 };
 
+const MESES_LARGO: Array<{ num: number; nombre: string }> = [
+  { num: 1, nombre: 'Enero' }, { num: 2, nombre: 'Febrero' }, { num: 3, nombre: 'Marzo' },
+  { num: 4, nombre: 'Abril' }, { num: 5, nombre: 'Mayo' }, { num: 6, nombre: 'Junio' },
+  { num: 7, nombre: 'Julio' }, { num: 8, nombre: 'Agosto' }, { num: 9, nombre: 'Septiembre' },
+  { num: 10, nombre: 'Octubre' }, { num: 11, nombre: 'Noviembre' }, { num: 12, nombre: 'Diciembre' },
+];
+
 export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refreshKey = 0 }: Props) {
+  const [modoEntrada, setModoEntrada] = useState<'medidor' | 'manual'>('medidor');
+
+  // Estado para modo manual ("Ingresar mi propia factura")
+  const [manualAlias, setManualAlias] = useState<string>('');
+  const [manualMes, setManualMes] = useState<number>(10);
+  const [manualAnio, setManualAnio] = useState<2025 | 2026>(2026);
+  const [manualKwh, setManualKwh] = useState<number>(250);
+  const [manualTotalBs, setManualTotalBs] = useState<string>('');
+  const [manualDignidad, setManualDignidad] = useState<boolean>(false);
+  const [manualTrigger, setManualTrigger] = useState<number>(0);
+
   const [anioObjetivo, setAnioObjetivo] = useState<2026 | 2027>(2027);
   const [mesClima, setMesClima] = useState<number | null>(registroBase?.mes ?? 9);
   const [temperatura, setTemperatura] = useState<number>(
@@ -66,6 +87,19 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
   };
 
   const restaurarClimaHistorico = () => {
+    if (modoEntrada === 'manual') {
+      const esc = escenarios.find((e) => e.mes_numero === manualMes);
+      setMesClima(manualMes);
+      setAnioObjetivo(manualAnio <= 2026 ? 2026 : 2027);
+      if (simDiaria?.temperatura_base_c !== undefined && simDiaria?.humedad_base_pct !== undefined) {
+        setTemperatura(simDiaria.temperatura_base_c);
+        setHumedad(simDiaria.humedad_base_pct);
+      } else if (esc) {
+        setTemperatura(esc.temp_media);
+        setHumedad(esc.humedad_relativa_prom);
+      }
+      return;
+    }
     if (!registroBase) return;
     setMesClima(registroBase.mes);
     setAnioObjetivo(registroBase.anio <= 2026 ? 2026 : 2027);
@@ -77,36 +111,66 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
     aplicarClimaObjetivo(mesNum, anioObjetivo);
   };
 
+  // Sincronizar clima objetivo al cambiar medidor/mes o cambiar entre modo medidor y manual
   useEffect(() => {
-    if (registroBase && escenarios.length > 0) {
+    if (modoEntrada === 'manual') {
+      if (escenarios.length > 0) {
+        aplicarClimaObjetivo(manualMes, anioObjetivo);
+      }
+    } else if (registroBase && escenarios.length > 0) {
       aplicarClimaObjetivo(registroBase.mes, 2027);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [registroBase?.periodo, medidor?.codigo_consumidor, escenarios.length]);
+  }, [modoEntrada, registroBase?.periodo, medidor?.codigo_consumidor, escenarios.length]);
 
   useEffect(() => {
-    if (!medidor || !registroBase) return;
+    if (modoEntrada === 'medidor' && (!medidor || !registroBase)) return;
+    if (modoEntrada === 'manual' && (!Number.isFinite(manualKwh) || manualKwh < 1)) return;
+
     const timer = setTimeout(() => {
       setCargando(true);
+      const totalManualNum = Number(manualTotalBs);
+      const payload =
+        modoEntrada === 'manual'
+          ? {
+              codigo_consumidor: 'MANUAL',
+              periodo_base: `${String(manualMes).padStart(2, '0')}/${manualAnio}`,
+              consumo_base_kwh: Math.min(5000, Math.max(1, manualKwh)),
+              mes_base: manualMes,
+              anio_base: manualAnio,
+              mes_objetivo: mesClima,
+              anio_objetivo: anioObjetivo,
+              temperatura_c: temperatura,
+              humedad_pct: humedad,
+              variacion_pct: variacionPct,
+              modo_manual: true,
+              tarifa_dignidad: manualDignidad,
+              total_base_manual_bs:
+                manualTotalBs.trim() !== '' && Number.isFinite(totalManualNum) && totalManualNum > 0
+                  ? totalManualNum
+                  : null,
+            }
+          : {
+              codigo_consumidor: medidor!.codigo_consumidor,
+              periodo_base: registroBase!.periodo,
+              consumo_base_kwh: registroBase!.consumo_kwh,
+              mes_base: registroBase!.mes,
+              anio_base: registroBase!.anio,
+              temperatura_base_c: registroBase!.temperatura_historica_c,
+              humedad_base_pct: registroBase!.humedad_historica_pct,
+              mes_objetivo: mesClima,
+              anio_objetivo: anioObjetivo,
+              temperatura_c: temperatura,
+              humedad_pct: humedad,
+              variacion_pct: variacionPct,
+              total_base_bs: registroBase!.total_pagar_bs,
+              importe_energia_base_bs: registroBase!.importe_energia_bs,
+              tasa_alumbrado_base_bs: registroBase!.tasa_alumbrado_bs,
+              tasa_aseo_base_bs: registroBase!.tasa_aseo_bs,
+            };
+
       api
-        .simularDiarioEnde({
-          codigo_consumidor: medidor.codigo_consumidor,
-          periodo_base: registroBase.periodo,
-          consumo_base_kwh: registroBase.consumo_kwh,
-          mes_base: registroBase.mes,
-          anio_base: registroBase.anio,
-          temperatura_base_c: registroBase.temperatura_historica_c,
-          humedad_base_pct: registroBase.humedad_historica_pct,
-          mes_objetivo: mesClima,
-          anio_objetivo: anioObjetivo,
-          temperatura_c: temperatura,
-          humedad_pct: humedad,
-          variacion_pct: variacionPct,
-          total_base_bs: registroBase.total_pagar_bs,
-          importe_energia_base_bs: registroBase.importe_energia_bs,
-          tasa_alumbrado_base_bs: registroBase.tasa_alumbrado_bs,
-          tasa_aseo_base_bs: registroBase.tasa_aseo_bs,
-        })
+        .simularDiarioEnde(payload)
         .then((res) => {
           setSimDiaria(res);
           setErrorMsg(null);
@@ -115,15 +179,57 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
         .finally(() => setCargando(false));
     }, 150);
     return () => clearTimeout(timer);
-  }, [medidor, registroBase, mesClima, anioObjetivo, temperatura, humedad, variacionPct, refreshKey]);
+  }, [
+    modoEntrada,
+    medidor,
+    registroBase,
+    manualMes,
+    manualAnio,
+    manualKwh,
+    manualTotalBs,
+    manualDignidad,
+    manualTrigger,
+    mesClima,
+    anioObjetivo,
+    temperatura,
+    humedad,
+    variacionPct,
+    refreshKey,
+  ]);
 
-  if (!medidor || !registroBase) {
-    return (
-      <div className="bg-white border border-slate-200 rounded-xl p-10 text-center text-sm text-slate-500">
-        Selecciona un medidor y mes en el Dashboard ENDE para iniciar la simulación diaria a 30 días.
-      </div>
-    );
-  }
+  // Construcción unificada del registro base efectivo (Medidor ENDE o Factura Manual)
+  const periodoManualStr = `${String(manualMes).padStart(2, '0')}/${manualAnio}`;
+  const registroEfectivo: RegistroEndeMensual | null =
+    modoEntrada === 'manual'
+      ? {
+          periodo: periodoManualStr,
+          mes: manualMes,
+          anio: manualAnio,
+          consumo_kwh: Math.min(5000, Math.max(1, manualKwh || 1)),
+          importe_energia_bs: simDiaria?.base_energia_bs ?? 0,
+          tasa_alumbrado_bs: simDiaria?.base_alumbrado_bs ?? 0,
+          tasa_aseo_bs: simDiaria?.base_aseo_bs ?? 0,
+          total_pagar_bs: simDiaria?.base_total_bs ?? 0,
+          origen: 'Factura Manual',
+          temperatura_historica_c: simDiaria?.temperatura_base_c ?? 27.0,
+          humedad_historica_pct: simDiaria?.humedad_base_pct ?? 75.0,
+          sensacion_termica_historica_c: simDiaria?.sensacion_termica_base_c ?? 30.0,
+        }
+      : registroBase;
+
+  const tituloEncabezado =
+    modoEntrada === 'manual'
+      ? `${manualAlias.trim() || 'Mi Hogar'} · Factura Manual (${periodoManualStr})`
+      : medidor && registroBase
+      ? `Medidor ${medidor.numero_medidor} (Cód. ${medidor.codigo_consumidor}) · Periodo Base ${registroBase.periodo}`
+      : 'Sin medidor seleccionado';
+
+  const subtituloEncabezado =
+    modoEntrada === 'manual'
+      ? 'Trinidad, Beni · Tarifa Domiciliaria AETN 666/2023 (Cálculo en memoria, sin modificar BD)'
+      : medidor
+      ? `${medidor.zona_direccion} · ${medidor.ciudad} (${medidor.categoria})`
+      : '';
 
   const clima = simDiaria?.clima_evaluado;
   const riesgoColor =
@@ -140,30 +246,197 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
 
   return (
     <div className="space-y-5">
-      {/* Ficha resumida del medidor y mes base */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
-        <div className="space-y-0.5">
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            Medidor Activo (Sincronizado desde Dashboard)
-          </p>
-          <p className="text-base font-bold text-[#0f2942]">
-            Medidor {medidor.numero_medidor} (Cód. {medidor.codigo_consumidor}) · Periodo Base {registroBase.periodo}
-          </p>
-          <p className="text-xs text-slate-600 flex items-center gap-1">
-            <MapPin className="w-3.5 h-3.5 text-slate-400" />
-            {medidor.zona_direccion} · {medidor.ciudad} ({medidor.categoria})
-          </p>
-        </div>
-        <div className="text-right">
-          <p className="text-xs text-slate-500">Sensación Térmica Histórica ({registroBase.periodo})</p>
-          <p className="text-xl font-extrabold text-amber-700">
-            {registroBase.sensacion_termica_historica_c.toFixed(1)} °C{' '}
-            <span className="text-xs font-normal text-slate-500">
-              (Temp. {registroBase.temperatura_historica_c.toFixed(1)}°C)
-            </span>
-          </p>
-        </div>
+      {/* Selector segmentado: Medidor ENDE vs Ingresar mi propia factura */}
+      <div className="bg-white border border-slate-200 rounded-xl p-2 shadow-sm grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <button
+          type="button"
+          onClick={() => setModoEntrada('medidor')}
+          className={`px-4 py-2.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition cursor-pointer ${
+            modoEntrada === 'medidor'
+              ? 'bg-[#0f2942] text-white shadow-sm'
+              : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          <Gauge className="w-4 h-4 shrink-0" />
+          <span>Casos de Estudio (30 hogares)</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setModoEntrada('manual')}
+          className={`px-4 py-2.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition cursor-pointer ${
+            modoEntrada === 'manual'
+              ? 'bg-[#0f2942] text-white shadow-sm'
+              : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          <FileEdit className="w-4 h-4 shrink-0" />
+          <span>Ingresar mi propia factura</span>
+          <span
+            className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+              modoEntrada === 'manual'
+                ? 'bg-sky-400/25 text-sky-100 border border-sky-300/30'
+                : 'bg-sky-50 text-sky-700 border border-sky-200'
+            }`}
+          >
+            Usuario nuevo
+          </span>
+        </button>
       </div>
+
+      {/* Formulario de entrada manual cuando está activo "Ingresar mi propia factura" */}
+      {modoEntrada === 'manual' && (
+        <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-[#0f2942] flex items-center gap-2">
+                <FileEdit className="w-4 h-4 text-sky-600" />
+                Proyecta tu propia factura eléctrica
+              </h3>
+              <p className="text-xs text-slate-500">
+                Ingresa los datos de tu aviso de cobranza sin registro ni cambios en la base de datos.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <label className="flex flex-col gap-1 text-slate-700 font-semibold">
+              Nombre / Alias del hogar (opcional)
+              <input
+                type="text"
+                value={manualAlias}
+                onChange={(e) => setManualAlias(e.target.value)}
+                placeholder="Ej. Mi Casa"
+                className="bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-900 font-normal focus:outline-none focus:border-[#0f2942]"
+              />
+            </label>
+
+            <div className="grid grid-cols-2 gap-2">
+              <label className="flex flex-col gap-1 text-slate-700 font-semibold">
+                Mes factura
+                <select
+                  value={manualMes}
+                  onChange={(e) => {
+                    const m = Number(e.target.value);
+                    setManualMes(m);
+                    aplicarClimaObjetivo(m, anioObjetivo);
+                  }}
+                  className="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-2 text-slate-900 font-medium focus:outline-none focus:border-[#0f2942]"
+                >
+                  {MESES_LARGO.map((m) => (
+                    <option key={m.num} value={m.num}>
+                      {m.nombre}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1 text-slate-700 font-semibold">
+                Año
+                <select
+                  value={manualAnio}
+                  onChange={(e) => setManualAnio(Number(e.target.value) as 2025 | 2026)}
+                  className="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-2 text-slate-900 font-medium focus:outline-none focus:border-[#0f2942]"
+                >
+                  <option value={2025}>2025</option>
+                  <option value={2026}>2026</option>
+                </select>
+              </label>
+            </div>
+
+            <label className="flex flex-col gap-1 text-slate-700 font-semibold">
+              Consumo de tu factura (kWh)
+              <input
+                type="number"
+                min={1}
+                max={5000}
+                step={1}
+                value={manualKwh}
+                onChange={(e) => setManualKwh(Math.min(5000, Math.max(1, Number(e.target.value) || 1)))}
+                className="bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-900 font-bold focus:outline-none focus:border-[#0f2942]"
+              />
+              <span className="text-[11px] font-normal text-slate-500">
+                Aparece como &lsquo;Consumo kWh&rsquo; en tu factura o aviso de cobranza de luz.
+              </span>
+            </label>
+
+            <label className="flex flex-col gap-1 text-slate-700 font-semibold">
+              Total pagado en Bs. (opcional)
+              <input
+                type="number"
+                min={0}
+                step={0.1}
+                value={manualTotalBs}
+                onChange={(e) => setManualTotalBs(e.target.value)}
+                placeholder="Automático AETN 666/2023"
+                className="bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-slate-900 font-normal focus:outline-none focus:border-[#0f2942]"
+              />
+              <span className="text-[11px] font-normal text-slate-500">
+                Opcional: si lo dejas vacío, calculamos tu factura base oficial con la tarifa AETN 666/2023.
+              </span>
+            </label>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={manualDignidad}
+                onClick={() => setManualDignidad((v) => !v)}
+                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${
+                  manualDignidad ? 'bg-emerald-600' : 'bg-slate-300'
+                }`}
+              >
+                <span
+                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
+                    manualDignidad ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </button>
+              <span className="text-xs font-medium text-slate-700 flex items-center gap-1.5">
+                <ShieldCheck className={`w-4 h-4 ${manualDignidad ? 'text-emerald-600' : 'text-slate-400'}`} />
+                Tarifa Dignidad (25% desc. si ≤ 70 kWh/mes)
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setManualTrigger((n) => n + 1)}
+              className="px-4 py-2 rounded-lg text-xs font-semibold bg-[#0f2942] hover:bg-[#163a5c] text-white cursor-pointer transition shadow-sm"
+            >
+              Simular mi factura
+            </button>
+          </div>
+        </div>
+      )}
+
+      {!registroEfectivo ? (
+        <div className="bg-white border border-slate-200 rounded-xl p-10 text-center text-sm text-slate-500">
+          Selecciona un medidor y mes en el Panel de Consumo o cambia a &ldquo;Ingresar mi propia factura&rdquo; para simular.
+        </div>
+      ) : (
+        <>
+          {/* Ficha resumida del medidor / factura manual */}
+          <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                {modoEntrada === 'manual' ? 'Factura Ingresada (Modo Usuario)' : 'Medidor Activo (Sincronizado desde Dashboard)'}
+              </p>
+              <p className="text-base font-bold text-[#0f2942]">{tituloEncabezado}</p>
+              <p className="text-xs text-slate-600 flex items-center gap-1">
+                <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                {subtituloEncabezado}
+              </p>
+            </div>
+            <div className="text-right">
+              <p className="text-xs text-slate-500">Sensación Térmica Histórica ({registroEfectivo.periodo})</p>
+              <p className="text-xl font-extrabold text-amber-700">
+                {registroEfectivo.sensacion_termica_historica_c.toFixed(1)} °C{' '}
+                <span className="text-xs font-normal text-slate-500">
+                  (Temp. {registroEfectivo.temperatura_historica_c.toFixed(1)}°C)
+                </span>
+              </p>
+            </div>
+          </div>
 
       {/* Bloque comparativo explícito: Histórico (Mes/Año) vs Proyección (Mes/Año) */}
       {simDiaria && (
@@ -171,19 +444,19 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
           <div className="grid grid-cols-1 lg:grid-cols-[1fr_auto_1fr] gap-3 items-center">
             <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1.5">
               <p className="text-[11px] font-bold uppercase text-slate-500">
-                Histórico ({MESES_CORTO[registroBase.mes]}/{registroBase.anio})
+                Histórico ({MESES_CORTO[registroEfectivo.mes]}/{registroEfectivo.anio})
               </p>
               <p className="text-xs text-slate-600">
-                Temp. media: <strong>{registroBase.temperatura_historica_c.toFixed(1)} °C</strong> · Humedad:{' '}
-                <strong>{registroBase.humedad_historica_pct.toFixed(0)}%</strong> · HI:{' '}
+                Temp. media: <strong>{registroEfectivo.temperatura_historica_c.toFixed(1)} °C</strong> · Humedad:{' '}
+                <strong>{registroEfectivo.humedad_historica_pct.toFixed(0)}%</strong> · HI:{' '}
                 <strong className="text-amber-700">{simDiaria.sensacion_termica_base_c.toFixed(1)} °C</strong>
               </p>
               <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
                 <span className="text-lg font-extrabold text-slate-900">
-                  {registroBase.consumo_kwh.toFixed(0)} kWh
+                  {registroEfectivo.consumo_kwh.toFixed(0)} kWh
                 </span>
                 <span className="text-lg font-extrabold text-emerald-700">
-                  Bs. {registroBase.total_pagar_bs.toFixed(2)}
+                  Bs. {registroEfectivo.total_pagar_bs.toFixed(2)}
                 </span>
               </div>
             </div>
@@ -204,7 +477,7 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[11px] font-bold uppercase text-slate-600">
-                  Proyección ({MESES_CORTO[mesClima ?? registroBase.mes]}/{anioObjetivo})
+                  Proyección ({MESES_CORTO[mesClima ?? registroEfectivo.mes]}/{anioObjetivo})
                 </p>
                 {!simDiaria.mismo_clima_base && (
                   <span
@@ -230,7 +503,7 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
                   {simDiaria.consumo_proyectado_mensual_kwh.toFixed(1)} kWh
                 </span>
                 <span className="text-lg font-extrabold text-[#0f2942]">
-                  Bs. {(simDiaria.mismo_clima_base ? registroBase.total_pagar_bs : simDiaria.total_pagar_bs).toFixed(2)}
+                  Bs. {(simDiaria.mismo_clima_base ? registroEfectivo.total_pagar_bs : simDiaria.total_pagar_bs).toFixed(2)}
                 </span>
               </div>
             </div>
@@ -289,7 +562,7 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
                 value={anioObjetivo}
                 onChange={(e) => {
                   const nextAnio = Number(e.target.value) as 2026 | 2027;
-                  aplicarClimaObjetivo(mesClima ?? registroBase.mes, nextAnio);
+                  aplicarClimaObjetivo(mesClima ?? registroEfectivo.mes, nextAnio);
                 }}
                 className="bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1 text-xs font-bold text-[#0f2942] focus:outline-none focus:border-[#0f2942]"
               >
@@ -332,8 +605,8 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
               type="button"
               onClick={() => {
                 setMesClima(null);
-                setTemperatura(Math.min(43, Number((registroBase.temperatura_historica_c + 1.5).toFixed(1))));
-                setHumedad(Math.min(95, Math.round(registroBase.humedad_historica_pct + 1)));
+                setTemperatura(Math.min(43, Number((registroEfectivo.temperatura_historica_c + 1.5).toFixed(1))));
+                setHumedad(Math.min(95, Math.round(registroEfectivo.humedad_historica_pct + 1)));
               }}
               className="text-xs px-2.5 py-1 rounded-lg bg-[#0f2942] text-white hover:bg-[#163a5c] font-semibold flex items-center gap-1 cursor-pointer shadow-sm"
             >
@@ -484,12 +757,12 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
                   <p className="text-[11px] uppercase font-semibold text-slate-500">
-                    Factura Real ({registroBase.periodo})
+                    Factura Real ({registroEfectivo.periodo})
                   </p>
                   <p className="text-2xl font-extrabold text-slate-900 mt-1">
-                    Bs. {registroBase.total_pagar_bs.toFixed(2)}
+                    Bs. {registroEfectivo.total_pagar_bs.toFixed(2)}
                   </p>
-                  <p className="text-xs text-slate-600 mt-0.5">{registroBase.consumo_kwh.toFixed(0)} kWh</p>
+                  <p className="text-xs text-slate-600 mt-0.5">{registroEfectivo.consumo_kwh.toFixed(0)} kWh</p>
                 </div>
 
                 <div
@@ -505,7 +778,7 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
                     Proyección Simulada (30 días)
                   </p>
                   <p className="text-2xl font-extrabold text-slate-900 mt-1">
-                    Bs. {(simDiaria.mismo_clima_base ? registroBase.total_pagar_bs : simDiaria.total_pagar_bs).toFixed(2)}
+                    Bs. {(simDiaria.mismo_clima_base ? registroEfectivo.total_pagar_bs : simDiaria.total_pagar_bs).toFixed(2)}
                   </p>
                   <p className="text-xs mt-0.5 font-semibold">
                     {simDiaria.mismo_clima_base ? (
@@ -531,30 +804,30 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
                 </div>
                 <div className="grid grid-cols-3 text-slate-700">
                   <span>Importe Energía</span>
-                  <span className="text-right">Bs. {registroBase.importe_energia_bs.toFixed(2)}</span>
+                  <span className="text-right">Bs. {registroEfectivo.importe_energia_bs.toFixed(2)}</span>
                   <span className="text-right font-semibold">
-                    Bs. {(simDiaria.mismo_clima_base ? registroBase.importe_energia_bs : simDiaria.importe_energia_bs).toFixed(2)}
+                    Bs. {(simDiaria.mismo_clima_base ? registroEfectivo.importe_energia_bs : simDiaria.importe_energia_bs).toFixed(2)}
                   </span>
                 </div>
                 <div className="grid grid-cols-3 text-slate-700">
                   <span>Alumbrado Público</span>
-                  <span className="text-right">Bs. {registroBase.tasa_alumbrado_bs.toFixed(2)}</span>
+                  <span className="text-right">Bs. {registroEfectivo.tasa_alumbrado_bs.toFixed(2)}</span>
                   <span className="text-right font-semibold">
-                    Bs. {(simDiaria.mismo_clima_base ? registroBase.tasa_alumbrado_bs : simDiaria.tasa_alumbrado_bs).toFixed(2)}
+                    Bs. {(simDiaria.mismo_clima_base ? registroEfectivo.tasa_alumbrado_bs : simDiaria.tasa_alumbrado_bs).toFixed(2)}
                   </span>
                 </div>
                 <div className="grid grid-cols-3 text-slate-700">
                   <span>Aseo Urbano</span>
-                  <span className="text-right">Bs. {registroBase.tasa_aseo_bs.toFixed(2)}</span>
+                  <span className="text-right">Bs. {registroEfectivo.tasa_aseo_bs.toFixed(2)}</span>
                   <span className="text-right font-semibold">
-                    Bs. {(simDiaria.mismo_clima_base ? registroBase.tasa_aseo_bs : simDiaria.tasa_aseo_bs).toFixed(2)}
+                    Bs. {(simDiaria.mismo_clima_base ? registroEfectivo.tasa_aseo_bs : simDiaria.tasa_aseo_bs).toFixed(2)}
                   </span>
                 </div>
                 <div className="grid grid-cols-3 border-t border-slate-200 pt-2 font-bold text-sm text-slate-900">
                   <span>TOTAL</span>
-                  <span className="text-right">Bs. {registroBase.total_pagar_bs.toFixed(2)}</span>
+                  <span className="text-right">Bs. {registroEfectivo.total_pagar_bs.toFixed(2)}</span>
                   <span className={`text-right ${varPos ? 'text-rose-700' : varNeg ? 'text-sky-700' : 'text-emerald-700'}`}>
-                    Bs. {(simDiaria.mismo_clima_base ? registroBase.total_pagar_bs : simDiaria.total_pagar_bs).toFixed(2)}
+                    Bs. {(simDiaria.mismo_clima_base ? registroEfectivo.total_pagar_bs : simDiaria.total_pagar_bs).toFixed(2)}
                   </span>
                 </div>
               </div>
@@ -562,8 +835,8 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
               {/* Consejo automático de ahorro */}
               {(() => {
                 const proyKwh = simDiaria.consumo_proyectado_mensual_kwh;
-                const baseKwh = registroBase.consumo_kwh;
-                const totalProyBs = simDiaria.mismo_clima_base ? registroBase.total_pagar_bs : simDiaria.total_pagar_bs;
+                const baseKwh = registroEfectivo.consumo_kwh;
+                const totalProyBs = simDiaria.mismo_clima_base ? registroEfectivo.total_pagar_bs : simDiaria.total_pagar_bs;
                 const escalones = [100, 200, 500];
                 const escalonSuperado = escalones.find((lim) => baseKwh <= lim && proyKwh > lim);
                 const escalonCercano = escalones.find((lim) => proyKwh > lim && proyKwh - lim <= 25);
@@ -629,7 +902,7 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
             <div className="mb-3">
               <h3 className="text-sm font-bold text-slate-900">Consumo Diario Proyectado (Día 1 al Día 30)</h3>
               <p className="text-xs text-slate-500">
-                Proyección diaria simulada a partir del historial mensual ENDE (suma exacta:{' '}
+                Proyección diaria simulada a partir del historial mensual domiciliario (suma exacta:{' '}
                 <strong>{simDiaria.consumo_proyectado_mensual_kwh.toFixed(1)} kWh</strong>).
               </p>
             </div>
@@ -658,7 +931,7 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
               <div>
                 <h3 className="text-sm font-bold text-slate-900">Detalle Día a Día (30 Días)</h3>
                 <p className="text-xs text-slate-500">
-                  Proyección diaria simulada a partir del historial mensual ENDE.
+                  Proyección diaria simulada a partir del historial mensual domiciliario.
                 </p>
               </div>
               <span className="text-[11px] text-slate-400 sm:hidden shrink-0">Desliza horizontalmente →</span>
@@ -693,6 +966,8 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
             </div>
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );

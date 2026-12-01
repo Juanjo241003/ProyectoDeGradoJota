@@ -260,11 +260,19 @@ def simular_diario_ende(
     anio_base: Optional[int] = None,
     temperatura_base_c: Optional[float] = None,
     humedad_base_pct: Optional[float] = None,
+    modo_manual: bool = False,
+    tarifa_dignidad: bool = False,
+    total_base_manual_bs: Optional[float] = None,
 ) -> Dict[str, Any]:
     """
     Proyecta el consumo mensual con Rothfusz y lo distribuye en 30 días de forma determinista
     garantizando que la suma exacta de los 30 días coincida con consumo_proyectado_mensual_kwh.
     """
+    if temperatura_base_c is not None and humedad_base_pct is not None:
+        temp_base_eff, hr_base_eff = float(temperatura_base_c), float(humedad_base_pct)
+    else:
+        temp_base_eff, hr_base_eff = _obtener_clima_historico(anio_base, mes_base)
+
     mismo_clima, clima_obj, consumo_mensual_kwh, hi_base, delta_hi = _proyectar_consumo_termico(
         consumo_base_kwh=consumo_base_kwh,
         mes_base=mes_base,
@@ -272,8 +280,8 @@ def simular_diario_ende(
         humedad_pct=humedad_pct,
         mes_objetivo=mes_objetivo,
         anio_base=anio_base,
-        temperatura_base_c=temperatura_base_c,
-        humedad_base_pct=humedad_base_pct,
+        temperatura_base_c=temp_base_eff,
+        humedad_base_pct=hr_base_eff,
     )
 
     seed_str = (
@@ -307,7 +315,10 @@ def simular_diario_ende(
 
     for i in range(30):
         acum_kwh = round(acum_kwh + consumos_dia[i], 2)
-        fact_acum = calcular_factura_ende_delbeni(acum_kwh)
+        fact_acum = calcular_factura_ende_delbeni(
+            acum_kwh,
+            aplicar_tarifa_dignidad=tarifa_dignidad if modo_manual else None,
+        )
         dias_detalle.append({
             "dia": i + 1,
             "temperatura_c": temps_dia[i],
@@ -316,9 +327,18 @@ def simular_diario_ende(
             "costo_acumulado_bs": fact_acum["total_factura_bs"],
         })
 
-    fact_base = calcular_factura_ende_delbeni(consumo_base_kwh)
-    fact_final = calcular_factura_ende_delbeni(consumo_mensual_kwh)
-    total_base = float(total_base_bs) if total_base_bs is not None else fact_base["total_factura_bs"]
+    usa_dignidad = tarifa_dignidad if modo_manual else None
+    fact_base = calcular_factura_ende_delbeni(consumo_base_kwh, aplicar_tarifa_dignidad=usa_dignidad)
+    fact_final = calcular_factura_ende_delbeni(consumo_mensual_kwh, aplicar_tarifa_dignidad=usa_dignidad)
+
+    if modo_manual:
+        total_base = (
+            float(total_base_manual_bs)
+            if total_base_manual_bs is not None and total_base_manual_bs > 0
+            else fact_base["total_factura_bs"]
+        )
+    else:
+        total_base = float(total_base_bs) if total_base_bs is not None else fact_base["total_factura_bs"]
 
     hi_proyectado = round(float(clima_obj["sensacion_termica_c"]), 1)
     diferencia_kwh = round(consumo_mensual_kwh - float(consumo_base_kwh), 1)
@@ -329,22 +349,32 @@ def simular_diario_ende(
     delta_aseo = round(fact_final["aseo_urbano_bs"] - fact_base["aseo_urbano_bs"], 2)
     diferencia_bs = round(fact_final["total_factura_bs"] - fact_base["total_factura_bs"], 2)
 
-    energia_proy_bs = (
-        round(float(importe_energia_base_bs) + delta_energia, 2)
-        if importe_energia_base_bs is not None
-        else fact_final["energia_facturada_bs"]
-    )
-    alumbrado_proy_bs = (
-        round(float(tasa_alumbrado_base_bs) + delta_alumbrado, 2)
-        if tasa_alumbrado_base_bs is not None
-        else fact_final["alumbrado_publico_bs"]
-    )
-    aseo_proy_bs = (
-        round(float(tasa_aseo_base_bs) + delta_aseo, 2)
-        if tasa_aseo_base_bs is not None
-        else fact_final["aseo_urbano_bs"]
-    )
-    total_proy_bs = round(total_base + diferencia_bs, 2) if total_base_bs is not None else fact_final["total_factura_bs"]
+    if modo_manual:
+        energia_proy_bs = fact_final["energia_facturada_bs"]
+        alumbrado_proy_bs = fact_final["alumbrado_publico_bs"]
+        aseo_proy_bs = fact_final["aseo_urbano_bs"]
+        total_proy_bs = (
+            round(total_base + diferencia_bs, 2)
+            if total_base_manual_bs is not None and total_base_manual_bs > 0
+            else fact_final["total_factura_bs"]
+        )
+    else:
+        energia_proy_bs = (
+            round(float(importe_energia_base_bs) + delta_energia, 2)
+            if importe_energia_base_bs is not None
+            else fact_final["energia_facturada_bs"]
+        )
+        alumbrado_proy_bs = (
+            round(float(tasa_alumbrado_base_bs) + delta_alumbrado, 2)
+            if tasa_alumbrado_base_bs is not None
+            else fact_final["alumbrado_publico_bs"]
+        )
+        aseo_proy_bs = (
+            round(float(tasa_aseo_base_bs) + delta_aseo, 2)
+            if tasa_aseo_base_bs is not None
+            else fact_final["aseo_urbano_bs"]
+        )
+        total_proy_bs = round(total_base + diferencia_bs, 2) if total_base_bs is not None else fact_final["total_factura_bs"]
     diferencia_porc = round((diferencia_bs / max(0.01, total_base)) * 100.0, 1)
 
     if mismo_clima:
@@ -364,12 +394,18 @@ def simular_diario_ende(
     return {
         "mismo_clima_base": mismo_clima,
         "clima_evaluado": clima_obj,
+        "temperatura_base_c": round(temp_base_eff, 1),
+        "humedad_base_pct": round(hr_base_eff, 1),
         "sensacion_termica_base_c": hi_base,
         "sensacion_termica_proyectada_c": hi_proyectado,
         "delta_sensacion_termica_c": delta_hi,
         "consumo_base_kwh": round(float(consumo_base_kwh), 2),
         "consumo_proyectado_mensual_kwh": consumo_mensual_kwh,
         "promedio_diario_kwh": round(consumo_mensual_kwh / 30.0, 2),
+        "base_energia_bs": fact_base["energia_facturada_bs"],
+        "base_alumbrado_bs": fact_base["alumbrado_publico_bs"],
+        "base_aseo_bs": fact_base["aseo_urbano_bs"],
+        "base_total_bs": round(total_base, 2),
         "delta_kwh": diferencia_kwh,
         "delta_bs": diferencia_bs,
         "delta_pct": diferencia_porc,

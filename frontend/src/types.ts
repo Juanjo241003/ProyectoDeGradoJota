@@ -245,12 +245,18 @@ export interface EndeSimulacionDiariaResponse {
     nivel_riesgo: string;
     efecto_fisiologico: string;
   };
+  temperatura_base_c?: number;
+  humedad_base_pct?: number;
   sensacion_termica_base_c: number;
   sensacion_termica_proyectada_c: number;
   delta_sensacion_termica_c: number;
   consumo_base_kwh: number;
   consumo_proyectado_mensual_kwh: number;
   promedio_diario_kwh: number;
+  base_energia_bs?: number;
+  base_alumbrado_bs?: number;
+  base_aseo_bs?: number;
+  base_total_bs?: number;
   delta_kwh: number;
   delta_bs: number;
   delta_pct: number;

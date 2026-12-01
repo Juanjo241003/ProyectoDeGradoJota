@@ -290,14 +290,14 @@ export function App() {
   }, []);
 
   const navItems: Array<{ id: SeccionNav; label: string; shortLabel: string; icon: typeof LayoutDashboard }> = [
-    { id: 'dashboard', label: 'Dashboard ENDE', shortLabel: 'Dashboard', icon: LayoutDashboard },
+    { id: 'dashboard', label: 'Panel de Consumo', shortLabel: 'Panel', icon: LayoutDashboard },
     { id: 'diario', label: 'Simulador Diario (30 Días)', shortLabel: 'Simulador', icon: CalendarClock },
     { id: 'electrodomesticos', label: 'Por Electrodomésticos', shortLabel: 'Equipos', icon: Sliders },
     { id: 'datos', label: 'Datos y Validación', shortLabel: 'Datos', icon: Database },
   ];
 
   const titulosSeccion: Record<SeccionNav, string> = {
-    dashboard: 'Dashboard Ejecutivo · Histórico ENDE DELBENI (30 Medidores)',
+    dashboard: 'Panel de Consumo Eléctrico Domiciliario (30 Hogares · Trinidad)',
     diario: 'Simulador Diario (30 Días) · Proyección Térmica Rothfusz',
     electrodomesticos: 'Simulador Termodinámico por Electrodomésticos',
     datos: 'Datos, Exportación CSV, Tribunal View y Tarifas',
@@ -314,7 +314,7 @@ export function App() {
             </div>
             <div>
               <h1 className="text-sm font-bold leading-tight text-white">Simulador Trinidad</h1>
-              <p className="text-[11px] text-sky-200/80">ENDE DELBENI · AETN 666/2023</p>
+              <p className="text-[11px] text-sky-200/80">Tarifa Domiciliaria · AETN 666/2023</p>
             </div>
           </div>
 
@@ -356,7 +356,7 @@ export function App() {
           </div>
           <div className="min-w-0">
             <h1 className="text-sm font-bold leading-tight truncate">Simulador Trinidad</h1>
-            <p className="text-[10px] text-sky-200/80 truncate">ENDE DELBENI · AETN 666/2023</p>
+            <p className="text-[10px] text-sky-200/80 truncate">Tarifa Domiciliaria · AETN 666/2023</p>
           </div>
         </div>
         <button
@@ -555,7 +555,7 @@ export function App() {
                       Bloque Tarifario Alcanzado
                       <AyudaTooltip
                         titulo="Bloque Tarifario / Salto de Bloque"
-                        texto="En ENDE DELBENI el precio por kWh sube por escalones (20, 100, 200, 500 kWh), por lo que cruzar un límite encarece la factura."
+                        texto="En el pliego tarifario domiciliario (AETN N° 666/2023) el precio por kWh sube por escalones (20, 100, 200, 500 kWh), por lo que cruzar un límite encarece la factura."
                       />
                     </span>
                     <Gauge className="w-4 h-4 text-[#0f2942]" />

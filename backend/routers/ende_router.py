@@ -44,8 +44,8 @@ def get_historico_medidor_ende(codigo_consumidor: str):
 
 
 class EndeSimularDiarioRequest(BaseModel):
-    codigo_consumidor: str
-    periodo_base: str
+    codigo_consumidor: str = Field(default="MANUAL")
+    periodo_base: str = Field(default="")
     consumo_base_kwh: float = Field(..., ge=0.0)
     mes_base: int = Field(..., ge=1, le=12)
     anio_base: Optional[int] = Field(default=None, ge=2000, le=2100)
@@ -60,14 +60,23 @@ class EndeSimularDiarioRequest(BaseModel):
     importe_energia_base_bs: Optional[float] = Field(default=None, ge=0.0)
     tasa_alumbrado_base_bs: Optional[float] = Field(default=None, ge=0.0)
     tasa_aseo_base_bs: Optional[float] = Field(default=None, ge=0.0)
+    modo_manual: bool = False
+    tarifa_dignidad: bool = False
+    total_base_manual_bs: Optional[float] = Field(default=None, ge=0.0)
 
 
 @router.post("/simular-diario")
 def post_simular_diario_ende(req: EndeSimularDiarioRequest):
     """Proyecta el consumo a 30 días de forma determinista y calcula la factura acumulada."""
+    if req.modo_manual and not (1.0 <= req.consumo_base_kwh <= 5000.0):
+        raise HTTPException(
+            status_code=422,
+            detail="En modo manual, consumo_base_kwh debe estar entre 1 y 5000 kWh.",
+        )
+    periodo_eff = req.periodo_base.strip() or f"{req.mes_base:02d}/{req.anio_base or 2026}"
     return simular_diario_ende(
-        codigo_consumidor=req.codigo_consumidor,
-        periodo_base=req.periodo_base,
+        codigo_consumidor=req.codigo_consumidor or "MANUAL",
+        periodo_base=periodo_eff,
         consumo_base_kwh=req.consumo_base_kwh,
         mes_base=req.mes_base,
         temperatura_c=req.temperatura_c,
@@ -82,6 +91,9 @@ def post_simular_diario_ende(req: EndeSimularDiarioRequest):
         anio_base=req.anio_base,
         temperatura_base_c=req.temperatura_base_c,
         humedad_base_pct=req.humedad_base_pct,
+        modo_manual=req.modo_manual,
+        tarifa_dignidad=req.tarifa_dignidad,
+        total_base_manual_bs=req.total_base_manual_bs,
     )
 
 

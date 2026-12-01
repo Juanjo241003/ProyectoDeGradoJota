@@ -113,7 +113,7 @@ export function DashboardEnde({
 
           <div className="lg:col-span-5">
             <label htmlFor="dash-medidor" className="block text-xs font-semibold text-slate-600 mb-1">
-              Medidor ENDE DELBENI ({medidoresFiltrados.length} medidores)
+              Medidor Domiciliario ({medidoresFiltrados.length} medidores)
             </label>
             <select
               id="dash-medidor"
@@ -206,10 +206,10 @@ export function DashboardEnde({
               </div>
             </div>
 
-            {/* KPI 2: Total Factura ENDE */}
+            {/* KPI 2: Total Factura Eléctrica */}
             <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
               <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase">
-                <span>Total Factura ENDE</span>
+                <span>Total Factura Eléctrica</span>
                 <Receipt className="w-4 h-4 text-emerald-600" />
               </div>
               <p className="text-3xl font-extrabold text-emerald-700 mt-2">

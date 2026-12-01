@@ -77,7 +77,7 @@ export function PanelEconomico({ simulacion, simFrio, simCalor }: Props) {
             </span>
             <h3 className="text-lg font-bold text-[#0f2942] flex items-center gap-2">
               <Receipt className="w-5 h-5 text-emerald-600" />
-              Desglose de Factura ENDE DELBENI
+              Desglose de Factura Eléctrica
             </h3>
           </div>
 
@@ -112,7 +112,7 @@ export function PanelEconomico({ simulacion, simFrio, simCalor }: Props) {
           </div>
 
           <p className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 leading-relaxed">
-            Sin equipos cargados para simular. En un medidor real activo con 0 kWh, ENDE DELBENI factura igualmente el cargo mínimo (primeros 20 kWh), alumbrado público y aseo urbano.
+            Sin equipos cargados para simular. En un medidor domiciliario activo con 0 kWh, el pliego tarifario vigente contempla igualmente el cargo mínimo (primeros 20 kWh), alumbrado público y aseo urbano.
           </p>
         </div>
       </div>
@@ -256,7 +256,7 @@ export function PanelEconomico({ simulacion, simFrio, simCalor }: Props) {
           </span>
           <h3 className="text-lg font-bold text-[#0f2942] flex items-center gap-2">
             <Receipt className="w-5 h-5 text-emerald-600" />
-            Desglose de Factura ENDE DELBENI
+            Desglose de Factura Eléctrica
           </h3>
         </div>
 
@@ -329,7 +329,7 @@ export function PanelEconomico({ simulacion, simFrio, simCalor }: Props) {
               Bloques Tarifarios AETN 666/2023
               <AyudaTooltip
                 titulo="Bloque Tarifario / Salto de Bloque"
-                texto="En ENDE DELBENI el precio por kWh sube por escalones (20, 100, 200, 500 kWh), por lo que cruzar un límite encarece la factura."
+                texto="En el pliego tarifario domiciliario (AETN N° 666/2023) el precio por kWh sube por escalones (20, 100, 200, 500 kWh), por lo que cruzar un límite encarece la factura."
               />
             </p>
             <span className="text-[11px] text-slate-400 sm:hidden">Desliza horizontalmente →</span>

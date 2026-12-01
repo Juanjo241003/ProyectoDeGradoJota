@@ -156,7 +156,7 @@ export function DatosValidacionView({
               : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
-          <Settings className="w-4 h-4" /> Tarifas ENDE (AETN 666/2023)
+          <Settings className="w-4 h-4" /> Pliego Tarifario (AETN 666/2023)
         </button>
       </div>
 
@@ -240,7 +240,7 @@ export function DatosValidacionView({
         <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
           <div>
             <h3 className="text-base font-bold text-slate-900">
-              Administración Tarifaria ENDE DELBENI (Resolución AETN N° 666/2023)
+              Administración del Pliego Tarifario Domiciliario (Resolución AETN N° 666/2023)
             </h3>
             <p className="text-xs text-slate-600 mt-1">
               Edita el factor de indexación comercial, cargo mínimo base, tasa de alumbrado público y bloques escalonados en SQLite.

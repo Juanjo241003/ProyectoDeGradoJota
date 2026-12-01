@@ -90,6 +90,9 @@ export const api = {
     importe_energia_base_bs?: number;
     tasa_alumbrado_base_bs?: number;
     tasa_aseo_base_bs?: number;
+    modo_manual?: boolean;
+    tarifa_dignidad?: boolean;
+    total_base_manual_bs?: number | null;
   }) =>
     fetchJson<EndeSimulacionDiariaResponse>(`${API_BASE}/ende/simular-diario`, {
       method: 'POST',
