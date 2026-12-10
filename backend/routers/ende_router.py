@@ -1,5 +1,5 @@
 """
-Router FastAPI para el Módulo Histórico ENDE (30 medidores y simulación climática directa).
+Router FastAPI para el Módulo Histórico ENDE (54 medidores válidos y simulación climática directa).
 """
 from typing import Optional
 from fastapi import APIRouter, HTTPException
@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from backend.services.ende_service import (
     listar_medidores_ende,
     obtener_historico_medidor_ende,
+    resumen_distrital_ende,
     simular_diario_ende,
     simular_escenario_ende,
 )
@@ -27,8 +28,14 @@ class EndeSimularEscenarioRequest(BaseModel):
 
 @router.get("/medidores")
 def get_medidores_ende():
-    """Devuelve los 30 medidores de medidores_ende junto con su resumen histórico."""
+    """Devuelve los 54 medidores válidos de medidores_ende junto con su resumen histórico."""
     return listar_medidores_ende()
+
+
+@router.get("/resumen-distrital")
+def get_resumen_distrital():
+    """Métricas agregadas de los 8 Distritos Urbanos de Trinidad (sin datos individuales)."""
+    return resumen_distrital_ende()
 
 
 @router.get("/medidores/{codigo_consumidor}/historico")

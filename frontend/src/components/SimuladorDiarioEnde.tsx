@@ -258,7 +258,7 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
           }`}
         >
           <Gauge className="w-4 h-4 shrink-0" />
-          <span>Casos de Estudio (30 hogares)</span>
+          <span>Casos de Estudio (hogares reales)</span>
         </button>
         <button
           type="button"
@@ -944,7 +944,7 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
                     <th className="py-2 px-3 text-right">Temp. °C</th>
                     <th className="py-2 px-3 text-right">Consumo kWh</th>
                     <th className="py-2 px-3 text-right">Acumulado kWh</th>
-                    <th className="py-2 px-3 text-right">Costo Acum. Bs.</th>
+                    <th className="py-2 px-3 text-right">Energía Acum. Bs.</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -964,6 +964,9 @@ export function SimuladorDiarioEnde({ medidor, registroBase, escenarios, refresh
                 </tbody>
               </table>
             </div>
+            <p className="mt-2 text-[11px] text-slate-500">
+              Corresponde exclusivamente al Importe Energía (Pliego AETN N.º 666/2023). Las tasas de Alumbrado Público y Aseo Urbano se consolidan al cierre mensual en el resumen superior.
+            </p>
           </div>
         </div>
       )}

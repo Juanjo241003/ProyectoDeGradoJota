@@ -8,17 +8,20 @@ Conecta directamente el motor físico real:
 - calcular_factura_ende_delbeni() (pliego AETN 666/2023 + indexación + tasas en tariff_engine.py)
 
 Transparencia metodológica:
-Dado que el dataset facturas_150_dataset.json contiene únicamente registros de facturación
-y aún no cuenta con el formulario de inventario de campo (Anexo A) por medidor, se asigna
-un único perfil fijo de equipos del catálogo por hogar (constante para los 10 meses, sin
+La muestra es la oficial de la tesis: 54 medidores de medidores_ende con valido_tesis = 1 y su
+historico_ende_mensual. Sin formulario de inventario de campo (Anexo A) por medidor, se asigna
+un único perfil fijo de equipos del catálogo por hogar (constante en todo su historial, sin
 sobreajuste mes a mes), dimensionado según la mediana de consumo del hogar.
-Se reportan todas las 150 facturas visibles junto con el MAPE bruto y el MAPE depurado.
+El MAPE del motor tarifario usa solo las facturas PDF reales (los Bs. de registros PNG/Portal
+fueron generados por el propio motor y harían la comparación circular).
 """
+import os
 from datetime import datetime, timedelta
 from statistics import median
 from typing import Dict, List, Any, Optional, Tuple
-from backend.database.connection import get_connection
+from backend.database.connection import DB_PATH, get_connection
 from backend.services.simulation_engine import simular_consumo_hogar
+from backend.services.tariff_engine import calcular_factura_ende_delbeni
 
 
 def _clima_y_dias_factura(factura: Any, climas: Dict[int, Dict[str, Any]]) -> Tuple[float, float, int]:
@@ -164,6 +167,116 @@ def _tipo_perfil_hogar(codigo_medidor: str) -> str:
         return "Inventario real verificado"
     return "Perfil técnico equivalente"
 
+def _categoria(mediana_kwh: float) -> str:
+    return "Bajo (<100)" if mediana_kwh < 100 else ("Medio (100-400)" if mediana_kwh <= 400 else "Alto (>400)")
+
+
+def _cargar_muestra_54(conn: Any, codigo: Optional[str] = None) -> List[Dict[str, Any]]:
+    """
+    Muestra oficial de la tesis: medidores_ende con valido_tesis = 1 (54 hogares) y su
+    historico_ende_mensual. Bs. real = importe del mes corriente (sin deuda/mora arrastrada).
+    """
+    sql = "SELECT * FROM medidores_ende WHERE valido_tesis = 1"
+    args: Tuple[Any, ...] = ()
+    if codigo is not None:
+        sql += " AND codigo_consumidor = ?"
+        args = (codigo.strip(),)
+    hogares = []
+    for m in conn.execute(sql + " ORDER BY CAST(codigo_consumidor AS INTEGER) ASC, id ASC", args).fetchall():
+        facturas = [
+            {
+                "periodo": r["periodo"], "mes": int(r["mes"]), "anio": int(r["anio"]),
+                "consumo_kwh": float(r["consumo_kwh"]),
+                "importe_energia_bs": float(r["importe_energia_bs"]),
+                "total_pagar_bs": round(float(r["importe_energia_bs"]) + float(r["tasa_alumbrado_bs"]) + float(r["tasa_aseo_bs"]), 2),
+                "dias_facturados": 30, "fecha_lectura_actual": None, "fuente": r["fuente"],
+            }
+            for r in conn.execute(
+                "SELECT * FROM historico_ende_mensual WHERE medidor_id = ? ORDER BY anio ASC, mes ASC", (m["id"],)
+            ).fetchall()
+        ]
+        if not facturas:
+            continue
+        hogares.append({
+            "id": int(m["id"]),
+            "alias_hogar": f"Cód. {m['codigo_consumidor']}",
+            "codigo_medidor": m["codigo_consumidor"],
+            "distrito": m["distrito"],
+            "categoria_consumo": _categoria(median(f["consumo_kwh"] for f in facturas)),
+            "facturas": facturas,
+        })
+    return hogares
+
+
+_BLOQUES_AETN = (
+    (20, "Cargo mínimo (0–20 kWh)"), (70, "Bloque 1 c/Dignidad (21–70 kWh)"),
+    (100, "Bloque 1 Estándar (71–100 kWh)"), (200, "Bloque 2 (101–200 kWh)"),
+    (500, "Bloque 3 (201–500 kWh)"), (1000, "Bloque 4 (501–1000 kWh)"), (float("inf"), "Bloque 5 (>1000 kWh)"),
+)
+
+
+def _bloque_aetn(kwh: float) -> str:
+    """Bloques AETN 666/2023 + umbral Tarifa Dignidad (igual que docs_tesis/scripts/analisis_estadistico.py)."""
+    return next(nombre for tope, nombre in _BLOQUES_AETN if kwh <= tope)
+
+
+def _temporada(mes: int) -> str:
+    return "Frío / Surazo" if mes in (6, 7) else ("Transición" if mes in (4, 5, 8, 9) else "Calor intenso")
+
+
+def _estadistica_muestra(hogares: List[Dict[str, Any]], climas: Dict[int, Dict[str, Any]]) -> Dict[str, Any]:
+    """Pearson (clima vs kWh), ANOVA por temporada y resumen por bloque tarifario sobre la muestra de 54."""
+    from scipy import stats  # import diferido: solo esta ruta lo necesita
+    from backend.services.climate_engine import calcular_indice_calor_rothfusz
+
+    regs = [(h, f) for h in hogares for f in h["facturas"]]
+    kwh = [f["consumo_kwh"] for _, f in regs]
+    t_med = [float(climas[f["mes"]]["temp_media"]) for _, f in regs]
+    hi = [calcular_indice_calor_rothfusz(float(climas[f["mes"]]["temp_media"]), float(climas[f["mes"]]["humedad_relativa_prom"]))["sensacion_termica_c"] for _, f in regs]
+
+    def pearson(x: List[float], y: List[float]) -> Dict[str, Any]:
+        r, p = stats.pearsonr(x, y)
+        return {"n": len(x), "r": round(float(r), 4), "p_valor": float(p), "r2": round(float(r) ** 2, 4)}
+
+    # Consumo normalizado C_it / media_i: aísla la estacionalidad del tamaño de cada hogar
+    medias = {h["id"]: sum(f["consumo_kwh"] for f in h["facturas"]) / len(h["facturas"]) for h in hogares}
+    orden = ["Frío / Surazo", "Transición", "Calor intenso"]
+    grupos_norm: Dict[str, List[float]] = {t: [] for t in orden}
+    grupos_kwh: Dict[str, List[float]] = {t: [] for t in orden}
+    for h, f in regs:
+        t = _temporada(f["mes"])
+        grupos_kwh[t].append(f["consumo_kwh"])
+        if medias[h["id"]] > 0:
+            grupos_norm[t].append(f["consumo_kwh"] / medias[h["id"]])
+
+    def anova(grupos: Dict[str, List[float]]) -> Dict[str, Any]:
+        f_stat, p = stats.f_oneway(*grupos.values())
+        return {
+            "f_stat": round(float(f_stat), 4), "p_valor": float(p),
+            "grupos": [{"temporada": t, "n": len(v), "media": round(sum(v) / len(v), 4) if v else 0.0} for t, v in grupos.items()],
+        }
+
+    bloques: Dict[str, Dict[str, Any]] = {}
+    for h, f in regs:
+        b = bloques.setdefault(_bloque_aetn(f["consumo_kwh"]), {"registros": 0, "hogares": set()})
+        b["registros"] += 1
+        b["hogares"].add(h["id"])
+    resumen_bloques = [
+        {"bloque": k, "registros": v["registros"], "hogares": len(v["hogares"]),
+         "porcentaje_registros": round(100.0 * v["registros"] / len(regs), 1)}
+        for _, k in _BLOQUES_AETN if (v := bloques.get(k))
+    ]
+    return {
+        "n_hogares": len(hogares),
+        "n_registros": len(regs),
+        "pearson_tmedia_kwh": pearson(t_med, kwh),
+        "pearson_indice_calor_kwh": pearson(hi, kwh),
+        "anova_temporada_kwh": anova(grupos_kwh),
+        "anova_temporada_normalizado": anova(grupos_norm),
+        "resumen_bloques": resumen_bloques,
+        "hogares_con_salto_bloque_3": sum(1 for h in hogares if any(f["consumo_kwh"] > 200 for f in h["facturas"])),
+    }
+
 
 MESES_ES: Dict[int, str] = {
     1: "Enero",
@@ -189,23 +302,14 @@ def obtener_historico_por_mes(mes: int) -> Dict[str, Any]:
     mes_nombre = MESES_ES.get(mes, f"Mes {mes}")
     conn = get_connection()
     try:
-        rows = conn.execute(
-            """
-            SELECT
-                h.id AS hogar_id,
-                h.alias_hogar AS hogar,
-                h.codigo_medidor AS medidor,
-                f.periodo AS periodo,
-                f.dias_facturados AS dias_facturados,
-                f.consumo_kwh AS consumo_kwh,
-                f.total_pagar_bs AS total_pagar_bs
-            FROM facturas_reales f
-            INNER JOIN hogares_muestra h ON h.id = f.hogar_id
-            WHERE f.mes = ?
-            ORDER BY f.consumo_kwh DESC, h.id ASC
-            """,
-            (mes,),
-        ).fetchall()
+        muestra = _cargar_muestra_54(conn)
+        rows = sorted(
+            (
+                {"hogar_id": h["id"], "hogar": h["alias_hogar"], "medidor": h["codigo_medidor"], **f}
+                for h in muestra for f in h["facturas"] if f["mes"] == mes
+            ),
+            key=lambda r: (-r["consumo_kwh"], r["hogar_id"]),
+        )
 
         if not rows:
             return {
@@ -219,15 +323,8 @@ def obtener_historico_por_mes(mes: int) -> Dict[str, Any]:
                 "hogares": [],
             }
 
-        # Calcular P75 por hogar para identificar lecturas atípicas de forma consistente
-        todas = conn.execute("SELECT hogar_id, consumo_kwh FROM facturas_reales").fetchall()
-        kwh_por_hogar: Dict[int, List[float]] = {}
-        for t in todas:
-            kwh_por_hogar.setdefault(int(t["hogar_id"]), []).append(float(t["consumo_kwh"]))
-        p75_por_hogar = {
-            h_id: float(_percentil(vals, 75))
-            for h_id, vals in kwh_por_hogar.items()
-        }
+        # P75 por hogar para identificar lecturas atípicas de forma consistente
+        p75_por_hogar = {h["id"]: float(_percentil([f["consumo_kwh"] for f in h["facturas"]], 75)) for h in muestra}
 
         hogares_list = []
         kwhs: List[float] = []
@@ -266,35 +363,20 @@ def obtener_historico_por_mes(mes: int) -> Dict[str, Any]:
 
 
 def listar_medidores_hogares() -> List[Dict[str, Any]]:
-    """Retorna los 15 hogares registrados en facturas_reales con su resumen estadístico."""
+    """Retorna los 54 medidores válidos (valido_tesis = 1) con su resumen estadístico."""
     conn = get_connection()
     try:
-        rows = conn.execute(
-            """
-            SELECT
-                h.id AS hogar_id,
-                h.alias_hogar AS alias,
-                h.codigo_medidor AS codigo_medidor,
-                COUNT(f.id) AS total_facturas,
-                ROUND(AVG(f.consumo_kwh), 1) AS promedio_kwh,
-                ROUND(MAX(f.consumo_kwh), 1) AS maximo_kwh
-            FROM hogares_muestra h
-            INNER JOIN facturas_reales f ON f.hogar_id = h.id
-            GROUP BY h.id, h.alias_hogar, h.codigo_medidor
-            ORDER BY h.id ASC
-            """
-        ).fetchall()
         return [
             {
-                "hogar_id": r["hogar_id"],
-                "alias": r["alias"],
-                "codigo_medidor": r["codigo_medidor"],
-                "tipo_perfil": _tipo_perfil_hogar(r["codigo_medidor"]),
-                "total_facturas": int(r["total_facturas"]),
-                "promedio_kwh": float(r["promedio_kwh"] or 0.0),
-                "maximo_kwh": float(r["maximo_kwh"] or 0.0),
+                "hogar_id": h["id"],
+                "alias": h["alias_hogar"],
+                "codigo_medidor": h["codigo_medidor"],
+                "tipo_perfil": _tipo_perfil_hogar(h["codigo_medidor"]),
+                "total_facturas": len(h["facturas"]),
+                "promedio_kwh": round(sum(f["consumo_kwh"] for f in h["facturas"]) / len(h["facturas"]), 1),
+                "maximo_kwh": round(max(f["consumo_kwh"] for f in h["facturas"]), 1),
             }
-            for r in rows
+            for h in _cargar_muestra_54(conn)
         ]
     finally:
         conn.close()
@@ -304,19 +386,11 @@ def obtener_historico_medidor(medidor: str) -> Optional[Dict[str, Any]]:
     """Retorna el histórico cronológico de facturas y el perfil de equipos de un medidor."""
     conn = get_connection()
     try:
-        hogar = conn.execute(
-            "SELECT * FROM hogares_muestra WHERE LOWER(codigo_medidor) = LOWER(?) LIMIT 1",
-            (medidor.strip(),),
-        ).fetchone()
-        if not hogar:
+        encontrados = _cargar_muestra_54(conn, medidor)
+        if not encontrados:
             return None
-
-        facturas = conn.execute(
-            "SELECT * FROM facturas_reales WHERE hogar_id = ? ORDER BY anio ASC, mes ASC",
-            (hogar["id"],),
-        ).fetchall()
-        if not facturas:
-            return None
+        hogar = encontrados[0]
+        facturas = hogar["facturas"]
 
         kwhs = [float(f["consumo_kwh"]) for f in facturas]
         p75_hogar = float(_percentil(kwhs, 75))
@@ -364,11 +438,25 @@ def obtener_historico_medidor(medidor: str) -> Optional[Dict[str, Any]]:
         conn.close()
 
 
+_cache_validacion: Dict[str, Any] = {"firma": None, "resultado": None}
+
+
 def ejecutar_validacion_cientifica_mape() -> Dict[str, Any]:
+    """Validación sobre los 54 medidores, cacheada en memoria hasta que cambie la BD."""
+    # Sin WAL, todo commit en SQLite reescribe el archivo: mtime+tamaño cambian con cualquier escritura
+    st = os.stat(DB_PATH)
+    firma = (st.st_mtime_ns, st.st_size)
+    if _cache_validacion["firma"] != firma:
+        _cache_validacion["resultado"] = _calcular_validacion_cientifica_mape()
+        _cache_validacion["firma"] = firma
+    return _cache_validacion["resultado"]
+
+
+def _calcular_validacion_cientifica_mape() -> Dict[str, Any]:
     """
     Evalúa el motor físico real (Rothfusz + simular_consumo_hogar + ENDE DELBENI)
-    contra las 150 facturas reales de los 15 hogares sin eliminar registros.
-    Reporta MAPE bruto (150 facturas) y MAPE depurado (excluyendo meses atípicos
+    contra el historial mensual de los 54 medidores válidos sin eliminar registros.
+    Reporta MAPE bruto (todos los registros) y MAPE depurado (excluyendo meses atípicos
     de vivienda desocupada definidos formalmente como consumo_kwh < 0.25 * mediana_hogar
     cuando mediana_hogar >= 100 kWh).
     """
@@ -378,7 +466,7 @@ def ejecutar_validacion_cientifica_mape() -> Dict[str, Any]:
             c["mes_numero"]: dict(c)
             for c in conn.execute("SELECT * FROM escenarios_climaticos").fetchall()
         }
-        hogares = conn.execute("SELECT * FROM hogares_muestra ORDER BY id ASC").fetchall()
+        hogares = _cargar_muestra_54(conn)
 
         resultados_hogares = []
         errores_brutos_kwh = []
@@ -393,10 +481,7 @@ def ejecutar_validacion_cientifica_mape() -> Dict[str, Any]:
             codigo = h["codigo_medidor"]
             cat = h["categoria_consumo"]
 
-            facturas = conn.execute(
-                "SELECT * FROM facturas_reales WHERE hogar_id = ? ORDER BY anio ASC, mes ASC",
-                (h_id,)
-            ).fetchall()
+            facturas = h["facturas"]
 
             if not facturas:
                 continue
@@ -414,7 +499,7 @@ def ejecutar_validacion_cientifica_mape() -> Dict[str, Any]:
             if not facturas_ocupadas:
                 facturas_ocupadas = list(facturas)
 
-            # Único perfil técnico equivalente fijo por hogar (constante para los 10 meses)
+            # Único perfil técnico equivalente fijo por hogar (constante en todo su historial)
             equipos_fijos = _perfil_tecnico_equivalente_fijo(facturas_ocupadas, climas)
 
             detalle_facturas = []
@@ -513,21 +598,30 @@ def ejecutar_validacion_cientifica_mape() -> Dict[str, Any]:
         mape_depurado_kwh = round(sum(errores_depurados_kwh) / len(errores_depurados_kwh), 2)
         mape_depurado_bs = round(sum(errores_depurados_bs) / len(errores_depurados_bs), 2)
 
+        # Motor tarifario vs facturas PDF reales (los Bs. PNG/Portal salen del propio motor: circular)
+        pdf = [f for h in hogares for f in h["facturas"] if f["fuente"] == "PDF"]
+        err_tarifa = [
+            abs(calcular_factura_ende_delbeni(f["consumo_kwh"])["total_factura_bs"] - f["total_pagar_bs"]) / max(1.0, f["total_pagar_bs"]) * 100.0
+            for f in pdf
+        ]
+        mape_tarifa = round(sum(err_tarifa) / len(err_tarifa), 2) if err_tarifa else 0.0
+        tarifa_txt = f"{mape_tarifa}% MAPE sobre {len(pdf)} facturas PDF reales de {len(hogares)} hogares"
+
         # Evaluación estricta y honesta de la Hipótesis H1
         hipotesis_h1_verificada = (mape_depurado_bs < 10.0) and (mape_depurado_kwh < 10.0)
 
         if hipotesis_h1_verificada:
             conclusion = (
-                f"El motor tarifario AETN 666/2023 queda validado con 2.62% MAPE sobre 150 facturas reales, "
+                f"El motor tarifario AETN 666/2023 queda validado con {tarifa_txt}, "
                 f"y la simulación física alcanza un MAPE depurado de {mape_depurado_kwh}% en demanda (kWh) y "
                 f"{mape_depurado_bs}% en facturación (Bs.) sobre {len(errores_depurados_bs)} facturas válidas (< 10%)."
             )
         else:
             conclusion = (
-                f"El motor tarifario AETN 666/2023 queda validado con 2.62% MAPE sobre las 150 facturas reales (meta < 5%). "
+                f"El motor tarifario AETN 666/2023 queda validado con {tarifa_txt} (meta < 5%). "
                 f"En contraste, la estimación por electrodomésticos sin encuesta de campo arroja {mape_depurado_kwh}% MAPE depurado "
                 f"en kWh ({mape_depurado_bs}% en Bs.) sobre {len(errores_depurados_bs)} facturas válidas (bruto: {mape_bruto_kwh}% kWh / "
-                f"{mape_bruto_bs}% Bs.), demostrando empíricamente la necesidad de trabajar con el historial real de los 30 medidores "
+                f"{mape_bruto_bs}% Bs.), demostrando empíricamente la necesidad de trabajar con el historial real de los 54 medidores "
                 f"domiciliarios de Trinidad para proyecciones climáticas y reservar la simulación por artefactos para viviendas con inventario físico conocido."
             )
 
@@ -574,7 +668,9 @@ def ejecutar_validacion_cientifica_mape() -> Dict[str, Any]:
             "total_facturas_depuradas": len(errores_depurados_bs),
             "total_atipicos_identificados": len(registros_atipicos),
             "criterio_atipicos": "consumo_kwh < 0.25 * P75_hogar (para hogares con P75 >= 100 kWh)",
-            "mape_motor_tarifario_bs": 2.62,
+            "mape_motor_tarifario_bs": mape_tarifa,
+            "facturas_pdf_motor_tarifario": len(pdf),
+            "estadistica_muestra": _estadistica_muestra(hogares, climas),
             "validacion_nivel_1_piloto": validacion_nivel_1,
             "mape_bruto_kwh": mape_bruto_kwh,
             "mape_bruto_bs": mape_bruto_bs,

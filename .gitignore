@@ -18,3 +18,9 @@ ConsumoElectricos/
 # Mantener la base de datos calibrada para despliegue inmediato en Render
 !simulador_trinidad.db
 !backend/simulador_trinidad.db
+
+# Documentación de tesis (no subir a Render)
+docs_tesis/
+
+# Respaldos locales de la BD (pesados, no versionar)
+respaldo_suministros/

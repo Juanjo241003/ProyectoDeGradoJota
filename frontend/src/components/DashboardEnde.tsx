@@ -14,6 +14,7 @@ import {
 } from 'recharts';
 import { Calendar, Gauge, MapPin, Receipt, Search, Thermometer, TrendingUp } from 'lucide-react';
 import { AyudaTooltip } from './AyudaTooltip';
+import { MapaDistritosTrinidad } from './MapaDistritosTrinidad';
 import type {
   EscenarioClimatico,
   MedidorEndeHistoricoResponse,
@@ -49,16 +50,18 @@ export function DashboardEnde({
   cargando,
 }: Props) {
   const [busqueda, setBusqueda] = useState('');
+  const [distritoSel, setDistritoSel] = useState<string | null>(null);
 
   const termino = busqueda.trim().toLowerCase();
+  const medidoresDistrito = distritoSel ? medidores.filter((m) => m.distrito === distritoSel) : medidores;
   const medidoresFiltrados = termino
-    ? medidores.filter(
+    ? medidoresDistrito.filter(
         (m) =>
           m.codigo_consumidor.toLowerCase().includes(termino) ||
           m.numero_medidor.toLowerCase().includes(termino) ||
           m.zona_direccion.toLowerCase().includes(termino)
       )
-    : medidores;
+    : medidoresDistrito;
 
   const medidorResumen = medidores.find((m) => m.codigo_consumidor === codigoSel);
   const registros = historico?.registros || [];
@@ -76,6 +79,16 @@ export function DashboardEnde({
 
   return (
     <div className="space-y-5">
+      <MapaDistritosTrinidad
+        distritoSel={distritoSel}
+        onSelectDistrito={(d) => {
+          setDistritoSel(d);
+          const primero = d ? medidores.find((m) => m.distrito === d) : undefined;
+          if (primero) onSelectCodigo(primero.codigo_consumidor);
+        }}
+        medidoresSinDistrito={medidores.filter((m) => !m.distrito).length}
+      />
+
       {/* Barra superior de selección */}
       <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-end">
@@ -94,7 +107,7 @@ export function DashboardEnde({
                   setBusqueda(val);
                   const t = val.trim().toLowerCase();
                   if (t) {
-                    const match = medidores.find(
+                    const match = medidoresDistrito.find(
                       (m) =>
                         m.codigo_consumidor.toLowerCase().includes(t) ||
                         m.numero_medidor.toLowerCase().includes(t) ||

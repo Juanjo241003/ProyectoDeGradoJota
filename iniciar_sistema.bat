@@ -3,9 +3,18 @@ chcp 65001 >nul
 cd /d "%~dp0"
 
 set "PYTHON_EXE="
-if exist "%~dp0venv\Scripts\python.exe" set "PYTHON_EXE=%~dp0venv\Scripts\python.exe"
-if not defined PYTHON_EXE if exist "%~dp0.venv\Scripts\python.exe" set "PYTHON_EXE=%~dp0.venv\Scripts\python.exe"
-if not defined PYTHON_EXE if exist "%~dp0backend\venv\Scripts\python.exe" set "PYTHON_EXE=%~dp0backend\venv\Scripts\python.exe"
+if exist "%~dp0.venv\Scripts\python.exe" (
+    "%~dp0.venv\Scripts\python.exe" -c "import uvicorn" >nul 2>&1
+    if not errorlevel 1 set "PYTHON_EXE=%~dp0.venv\Scripts\python.exe"
+)
+if not defined PYTHON_EXE if exist "%~dp0venv\Scripts\python.exe" (
+    "%~dp0venv\Scripts\python.exe" -c "import uvicorn" >nul 2>&1
+    if not errorlevel 1 set "PYTHON_EXE=%~dp0venv\Scripts\python.exe"
+)
+if not defined PYTHON_EXE if exist "%~dp0backend\venv\Scripts\python.exe" (
+    "%~dp0backend\venv\Scripts\python.exe" -c "import uvicorn" >nul 2>&1
+    if not errorlevel 1 set "PYTHON_EXE=%~dp0backend\venv\Scripts\python.exe"
+)
 if not defined PYTHON_EXE set "PYTHON_EXE=python"
 
 echo Iniciando Backend FastAPI (127.0.0.1:8000)...

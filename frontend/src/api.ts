@@ -9,6 +9,7 @@ import type {
   HogarMedidorResumen,
   MedidorEndeHistoricoResponse,
   MedidorEndeResumen,
+  ResumenDistrito,
   SimulacionResponse,
   TarifaVigenteResponse,
   ValidacionMapeResponse,
@@ -55,6 +56,7 @@ export const api = {
 
   // Módulo Histórico ENDE (30 medidores)
   getMedidoresEnde: () => fetchJsonRetry<MedidorEndeResumen[]>(`${API_BASE}/ende/medidores`),
+  getResumenDistrital: () => fetchJsonRetry<ResumenDistrito[]>(`${API_BASE}/ende/resumen-distrital`),
   getHistoricoMedidorEnde: (codigoConsumidor: string) =>
     fetchJsonRetry<MedidorEndeHistoricoResponse>(
       `${API_BASE}/ende/medidores/${encodeURIComponent(codigoConsumidor)}/historico`

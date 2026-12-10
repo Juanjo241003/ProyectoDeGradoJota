@@ -14,6 +14,7 @@ from backend.services.validation_service import (
     listar_medidores_hogares,
     obtener_historico_medidor,
     obtener_historico_por_mes,
+    _cargar_muestra_54,
 )
 from backend.database.connection import get_connection
 
@@ -197,7 +198,7 @@ def actualizar_tarifa_vigente(req: TarifaActualizarRequest):
 @router.get("/validacion/mape")
 def obtener_validacion_mape():
     """
-    Retorna la auditoría estadística y contraste empírico de las 150 facturas
+    Retorna la auditoría estadística y contraste empírico de los 54 medidores válidos
     para el cumplimiento del Objetivo Específico 5 y la Hipótesis H1 (< 10%).
     """
     resultado = ejecutar_validacion_cientifica_mape()
@@ -205,7 +206,7 @@ def obtener_validacion_mape():
 
 @router.get("/hogares")
 def listar_hogares_resumen():
-    """Retorna los 15 hogares registrados en facturas_reales con su tipo de perfil y resumen de kWh"""
+    """Retorna los 54 medidores válidos con su tipo de perfil y resumen de kWh"""
     return listar_medidores_hogares()
 
 
@@ -226,16 +227,9 @@ def obtener_historico_hogar(medidor: str):
 
 @router.get("/hogares/muestra")
 def listar_hogares_muestra():
-    """Retorna la lista de los 15 hogares de Trinidad y sus facturas para el tribunal"""
+    """Retorna los 54 medidores válidos (valido_tesis = 1) y su historial para el tribunal"""
     conn = get_connection()
     try:
-        hogares = conn.execute("SELECT * FROM hogares_muestra ORDER BY id ASC").fetchall()
-        res = []
-        for h in hogares:
-            h_dict = dict(h)
-            facts = conn.execute("SELECT * FROM facturas_reales WHERE hogar_id = ? ORDER BY anio ASC, mes ASC", (h["id"],)).fetchall()
-            h_dict["facturas"] = [dict(f) for f in facts]
-            res.append(h_dict)
-        return res
+        return _cargar_muestra_54(conn)
     finally:
         conn.close()

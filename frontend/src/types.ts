@@ -166,6 +166,7 @@ export interface MedidorEndeResumen {
   zona_direccion: string;
   ciudad: string;
   categoria: string;
+  distrito: string | null;
   total_meses: number;
   promedio_kwh: number;
   promedio_bs: number;
@@ -272,6 +273,30 @@ export interface EndeSimulacionDiariaResponse {
   dias: DiaSimuladoEnde[];
 }
 
+export interface PruebaPearson {
+  n: number;
+  r: number;
+  p_valor: number;
+  r2: number;
+}
+
+export interface PruebaAnova {
+  f_stat: number;
+  p_valor: number;
+  grupos: Array<{ temporada: string; n: number; media: number }>;
+}
+
+export interface EstadisticaMuestra {
+  n_hogares: number;
+  n_registros: number;
+  pearson_tmedia_kwh: PruebaPearson;
+  pearson_indice_calor_kwh: PruebaPearson;
+  anova_temporada_kwh: PruebaAnova;
+  anova_temporada_normalizado: PruebaAnova;
+  resumen_bloques: Array<{ bloque: string; registros: number; hogares: number; porcentaje_registros: number }>;
+  hogares_con_salto_bloque_3: number;
+}
+
 export interface ValidacionMapeResponse {
   total_hogares_evaluados: number;
   total_facturas_brutas: number;
@@ -279,6 +304,8 @@ export interface ValidacionMapeResponse {
   total_atipicos_identificados: number;
   criterio_atipicos: string;
   mape_motor_tarifario_bs: number;
+  facturas_pdf_motor_tarifario: number;
+  estadistica_muestra: EstadisticaMuestra;
   validacion_nivel_1_piloto: {
     hogar: string;
     codigo_medidor: string;
@@ -360,4 +387,14 @@ export interface ValidacionMapeResponse {
       es_atipico_desocupado: boolean;
     }>;
   }>;
+}
+
+export interface ResumenDistrito {
+  nombre: string;
+  otbs_referencia: string[];
+  total_hogares: number;
+  promedio_kwh: number;
+  promedio_bs: number;
+  max_kwh: number;
+  porcentaje_salto_bloque: number;
 }

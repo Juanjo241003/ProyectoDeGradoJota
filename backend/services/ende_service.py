@@ -6,6 +6,7 @@ import hashlib
 import random
 from typing import Any, Dict, List, Optional, Tuple
 from backend.database.connection import get_connection
+from backend.services.distritos_trinidad import DISTRITOS_OFICIALES
 from backend.services.climate_engine import calcular_indice_calor_rothfusz
 from backend.services.tariff_engine import calcular_factura_ende_delbeni
 
@@ -60,7 +61,7 @@ def _obtener_clima_historico(anio: Optional[int], mes: int) -> Tuple[float, floa
 
 
 def listar_medidores_ende() -> List[Dict[str, Any]]:
-    """Retorna los 30 medidores anonimizados junto con el resumen de su historial."""
+    """Retorna los 54 medidores válidos (valido_tesis = 1) junto con el resumen de su historial."""
     conn = get_connection()
     try:
         rows = conn.execute(
@@ -72,12 +73,14 @@ def listar_medidores_ende() -> List[Dict[str, Any]]:
                 m.zona_direccion,
                 m.ciudad,
                 m.categoria,
+                m.distrito,
                 COUNT(h.id) AS total_meses,
                 ROUND(AVG(h.consumo_kwh), 1) AS promedio_kwh,
                 ROUND(AVG(h.total_pagar_bs), 2) AS promedio_bs
             FROM medidores_ende m
             LEFT JOIN historico_ende_mensual h ON h.medidor_id = m.id
-            GROUP BY m.id, m.codigo_consumidor, m.numero_medidor, m.zona_direccion, m.ciudad, m.categoria
+            WHERE m.valido_tesis = 1
+            GROUP BY m.id
             ORDER BY CAST(m.codigo_consumidor AS INTEGER) ASC, m.id ASC
             """
         ).fetchall()
@@ -89,6 +92,7 @@ def listar_medidores_ende() -> List[Dict[str, Any]]:
                 "zona_direccion": r["zona_direccion"],
                 "ciudad": r["ciudad"],
                 "categoria": r["categoria"],
+                "distrito": r["distrito"],
                 "total_meses": int(r["total_meses"] or 0),
                 "promedio_kwh": float(r["promedio_kwh"] or 0.0),
                 "promedio_bs": float(r["promedio_bs"] or 0.0),
@@ -99,12 +103,52 @@ def listar_medidores_ende() -> List[Dict[str, Any]]:
         conn.close()
 
 
+def resumen_distrital_ende() -> List[Dict[str, Any]]:
+    """Métricas agregadas por Distrito Urbano (los 8 siempre presentes, aunque tengan 0 hogares)."""
+    conn = get_connection()
+    try:
+        rows = {
+            r["distrito"]: r
+            for r in conn.execute(
+                """
+                SELECT m.distrito,
+                       COUNT(DISTINCT m.id) AS total_hogares,
+                       AVG(h.consumo_kwh) AS promedio_kwh,
+                       -- importe del mes corriente: total_pagar_bs puede arrastrar deuda/mora de meses anteriores
+                       AVG(h.importe_energia_bs + h.tasa_alumbrado_bs + h.tasa_aseo_bs) AS promedio_bs,
+                       MAX(h.consumo_kwh) AS max_kwh,
+                       100.0 * SUM(CASE WHEN h.consumo_kwh > 200 THEN 1 ELSE 0 END) / COUNT(h.id) AS pct_salto
+                FROM medidores_ende m
+                JOIN historico_ende_mensual h ON h.medidor_id = m.id
+                WHERE m.distrito IS NOT NULL AND m.valido_tesis = 1
+                GROUP BY m.distrito
+                """
+            )
+        }
+    finally:
+        conn.close()
+    out = []
+    for nombre, otbs in DISTRITOS_OFICIALES.items():
+        r = rows.get(nombre)
+        out.append({
+            "nombre": nombre,
+            "otbs_referencia": otbs,
+            "total_hogares": int(r["total_hogares"]) if r else 0,
+            "promedio_kwh": round(float(r["promedio_kwh"]), 1) if r else 0.0,
+            "promedio_bs": round(float(r["promedio_bs"]), 2) if r else 0.0,
+            "max_kwh": round(float(r["max_kwh"]), 1) if r else 0.0,
+            # % de facturas mensuales del distrito por encima de 200 kWh (Bloque 3 AETN)
+            "porcentaje_salto_bloque": round(float(r["pct_salto"]), 1) if r else 0.0,
+        })
+    return out
+
+
 def obtener_historico_medidor_ende(codigo_consumidor: str) -> Optional[Dict[str, Any]]:
     """Retorna la ficha del medidor y la lista cronológica de sus registros mensuales."""
     conn = get_connection()
     try:
         med = conn.execute(
-            "SELECT * FROM medidores_ende WHERE codigo_consumidor = ? LIMIT 1",
+            "SELECT * FROM medidores_ende WHERE codigo_consumidor = ? AND valido_tesis = 1 LIMIT 1",
             (codigo_consumidor.strip(),),
         ).fetchone()
         if not med:
@@ -313,20 +357,6 @@ def simular_diario_ende(
             c_dia = round(max(0.0, consumo_mensual_kwh - sum(consumos_dia)), 2)
         consumos_dia.append(c_dia)
 
-    for i in range(30):
-        acum_kwh = round(acum_kwh + consumos_dia[i], 2)
-        fact_acum = calcular_factura_ende_delbeni(
-            acum_kwh,
-            aplicar_tarifa_dignidad=tarifa_dignidad if modo_manual else None,
-        )
-        dias_detalle.append({
-            "dia": i + 1,
-            "temperatura_c": temps_dia[i],
-            "consumo_kwh": consumos_dia[i],
-            "acumulado_kwh": acum_kwh,
-            "costo_acumulado_bs": fact_acum["total_factura_bs"],
-        })
-
     usa_dignidad = tarifa_dignidad if modo_manual else None
     fact_base = calcular_factura_ende_delbeni(consumo_base_kwh, aplicar_tarifa_dignidad=usa_dignidad)
     fact_final = calcular_factura_ende_delbeni(consumo_mensual_kwh, aplicar_tarifa_dignidad=usa_dignidad)
@@ -376,6 +406,23 @@ def simular_diario_ende(
         )
         total_proy_bs = round(total_base + diferencia_bs, 2) if total_base_bs is not None else fact_final["total_factura_bs"]
     diferencia_porc = round((diferencia_bs / max(0.01, total_base)) * 100.0, 1)
+
+    # Detalle diario: solo Importe Energía AETN 666/2023 (sin Alumbrado ni Aseo), sobre el acumulado exacto.
+    # Factor de calibración para que el Día 30 cuadre con el Importe Energía del resumen (factura real + delta).
+    calib = energia_proy_bs / fact_final["energia_facturada_bs"] if fact_final["energia_facturada_bs"] > 0 else 1.0
+    for i in range(30):
+        acum_kwh = consumo_mensual_kwh if i == 29 else acum_kwh + consumos_dia[i]
+        energia_acum = (
+            energia_proy_bs if i == 29
+            else calcular_factura_ende_delbeni(acum_kwh, aplicar_tarifa_dignidad=usa_dignidad)["energia_facturada_bs"] * calib
+        )
+        dias_detalle.append({
+            "dia": i + 1,
+            "temperatura_c": temps_dia[i],
+            "consumo_kwh": consumos_dia[i],
+            "acumulado_kwh": acum_kwh,
+            "costo_acumulado_bs": energia_acum,
+        })
 
     if mismo_clima:
         explicacion = "Escenario base: mismo clima histórico del periodo seleccionado."

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { BarChart3, CheckCircle2, FileCheck2, Info, AlertCircle } from 'lucide-react';
-import type { ValidacionMapeResponse } from '../types';
+import type { EstadisticaMuestra, ValidacionMapeResponse } from '../types';
 
 interface Props {
   data: ValidacionMapeResponse | null;
@@ -92,13 +92,115 @@ function CurvaComparativaSVG({
   );
 }
 
+const fmtP = (p: number) => (p < 0.0001 ? '< 0.0001' : p.toFixed(4));
+
+function SeccionEstadistica({ e }: { e: EstadisticaMuestra }) {
+  const pearsons = [
+    { label: 'T media mensual (°C) vs kWh', v: e.pearson_tmedia_kwh },
+    { label: 'Índice de calor Rothfusz (°C) vs kWh', v: e.pearson_indice_calor_kwh },
+  ];
+  const anovas = [
+    { label: 'kWh por temporada', v: e.anova_temporada_kwh, dec: 1 },
+    { label: 'Consumo normalizado (C / media del hogar)', v: e.anova_temporada_normalizado, dec: 3 },
+  ];
+  return (
+    <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm space-y-4">
+      <div>
+        <h3 className="text-base font-bold text-[#0f2942]">Estadística inferencial de la muestra</h3>
+        <p className="text-xs text-slate-600">
+          N = {e.n_hogares} hogares válidos · {e.n_registros} registros mensuales · α = 0.05
+        </p>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="overflow-x-auto border border-slate-200 rounded-lg">
+          <table className="w-full text-xs text-left">
+            <caption className="text-left font-bold text-slate-700 px-3 pt-2">Correlación de Pearson</caption>
+            <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+              <tr>
+                <th className="py-2 px-3">Variables</th>
+                <th className="py-2 px-3 text-right">n</th>
+                <th className="py-2 px-3 text-right">r</th>
+                <th className="py-2 px-3 text-right">R²</th>
+                <th className="py-2 px-3 text-right">p-valor</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-slate-700">
+              {pearsons.map(({ label, v }) => (
+                <tr key={label}>
+                  <td className="py-1.5 px-3">{label}</td>
+                  <td className="py-1.5 px-3 text-right">{v.n}</td>
+                  <td className="py-1.5 px-3 text-right font-semibold">{v.r.toFixed(4)}</td>
+                  <td className="py-1.5 px-3 text-right">{v.r2.toFixed(4)}</td>
+                  <td className={`py-1.5 px-3 text-right ${v.p_valor < 0.05 ? 'text-emerald-700 font-semibold' : ''}`}>{fmtP(v.p_valor)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="overflow-x-auto border border-slate-200 rounded-lg">
+          <table className="w-full text-xs text-left">
+            <caption className="text-left font-bold text-slate-700 px-3 pt-2">ANOVA de un factor por temporada climática (media por grupo)</caption>
+            <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+              <tr>
+                <th className="py-2 px-3">Variable</th>
+                {e.anova_temporada_kwh.grupos.map((g) => (
+                  <th key={g.temporada} className="py-2 px-3 text-right">{g.temporada} (n={g.n})</th>
+                ))}
+                <th className="py-2 px-3 text-right">F</th>
+                <th className="py-2 px-3 text-right">p-valor</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-slate-700">
+              {anovas.map(({ label, v, dec }) => (
+                <tr key={label}>
+                  <td className="py-1.5 px-3">{label}</td>
+                  {v.grupos.map((g) => (
+                    <td key={g.temporada} className="py-1.5 px-3 text-right">{g.media.toFixed(dec)}</td>
+                  ))}
+                  <td className="py-1.5 px-3 text-right font-semibold">{v.f_stat.toFixed(2)}</td>
+                  <td className={`py-1.5 px-3 text-right ${v.p_valor < 0.05 ? 'text-emerald-700 font-semibold' : ''}`}>{fmtP(v.p_valor)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div className="overflow-x-auto border border-slate-200 rounded-lg">
+        <table className="w-full text-xs text-left">
+          <caption className="text-left font-bold text-slate-700 px-3 pt-2">
+            Resumen por bloque tarifario AETN 666/2023 · {e.hogares_con_salto_bloque_3} de {e.n_hogares} hogares superan 200 kWh al menos un mes
+          </caption>
+          <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+            <tr>
+              <th className="py-2 px-3">Bloque</th>
+              <th className="py-2 px-3 text-right">Registros</th>
+              <th className="py-2 px-3 text-right">% registros</th>
+              <th className="py-2 px-3 text-right">Hogares que lo alcanzan</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 text-slate-700">
+            {e.resumen_bloques.map((b) => (
+              <tr key={b.bloque}>
+                <td className="py-1.5 px-3">{b.bloque}</td>
+                <td className="py-1.5 px-3 text-right">{b.registros}</td>
+                <td className="py-1.5 px-3 text-right">{b.porcentaje_registros.toFixed(1)}%</td>
+                <td className="py-1.5 px-3 text-right">{b.hogares}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 export function PanelCientifico({ data, cargando, onRecargar }: Props) {
   const [hogarIdSel, setHogarIdSel] = useState<number>(4);
 
   if (cargando && !data) {
     return (
       <div className="bg-white border border-slate-200 rounded-xl p-8 text-center text-sm text-slate-500 shadow-sm">
-        Ejecutando auditoría estadística sobre las 150 facturas en SQLite...
+        Ejecutando auditoría estadística sobre los 54 medidores válidos en SQLite...
       </div>
     );
   }
@@ -125,7 +227,7 @@ export function PanelCientifico({ data, cargando, onRecargar }: Props) {
             </span>
             <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2 mt-0.5">
               <BarChart3 className="w-5 h-5 text-[#0f2942]" />
-              Módulo Científico y Validación Empírica (150 Facturas)
+              Módulo Científico y Validación Empírica (N = {data.total_hogares_evaluados} hogares)
             </h2>
           </div>
           <button
@@ -152,7 +254,7 @@ export function PanelCientifico({ data, cargando, onRecargar }: Props) {
               <span className="text-sm font-semibold text-emerald-700">MAPE Bs.</span>
             </p>
             <p className="text-xs text-slate-700 mt-1.5">
-              Validación exitosa de la estructura tarifaria sobre 150 facturas reales (meta &lt; 5%).
+              Estructura tarifaria contrastada con {data.facturas_pdf_motor_tarifario} facturas PDF reales (meta &lt; 5%).
             </p>
           </div>
 
@@ -177,7 +279,7 @@ export function PanelCientifico({ data, cargando, onRecargar }: Props) {
           <div className="bg-amber-50 border border-amber-200 border-l-4 border-l-amber-600 rounded-xl p-4">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-amber-700 uppercase">
-                (C) Nivel 2 · Benchmark sin Encuesta (15 hogares)
+                (C) Nivel 2 · Benchmark sin Encuesta ({data.total_hogares_evaluados} hogares)
               </span>
               <Info className="w-4 h-4 text-amber-600 shrink-0" />
             </div>
@@ -200,11 +302,13 @@ export function PanelCientifico({ data, cargando, onRecargar }: Props) {
             <p className="text-slate-500 mt-1.5">
               Criterio uniforme de desocupación:{' '}
               <code className="bg-slate-200/70 px-1.5 py-0.5 rounded text-slate-800">{data.criterio_atipicos}</code>{' '}
-              ({data.total_atipicos_identificados} registros atípicos aislados en Hogar 01 y Hogar 14).
+              ({data.total_atipicos_identificados} registros atípicos aislados).
             </p>
           </div>
         </div>
       </div>
+
+      <SeccionEstadistica e={data.estadistica_muestra} />
 
       {/* Sección Nivel 1: Hogar Piloto (Medidor115) */}
       <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
@@ -270,7 +374,7 @@ export function PanelCientifico({ data, cargando, onRecargar }: Props) {
               Benchmark Extensivo sin Encuesta (Nivel 2) — Curva por Hogar
             </h3>
             <p className="text-xs text-slate-600">
-              Selecciona cualquiera de los 15 hogares para inspeccionar su perfil técnico equivalente fijo y sus 10 facturas.
+              Selecciona cualquiera de los {data.total_hogares_evaluados} hogares para inspeccionar su perfil técnico equivalente fijo y su historial mensual.
             </p>
           </div>
           <select
@@ -295,7 +399,7 @@ export function PanelCientifico({ data, cargando, onRecargar }: Props) {
           }))}
         />
 
-        {/* Tabla resumen 15 hogares */}
+        {/* Tabla resumen por hogar */}
         <div className="flex justify-end sm:hidden">
           <span className="text-[11px] text-slate-400">Desliza horizontalmente →</span>
         </div>

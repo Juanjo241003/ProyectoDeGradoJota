@@ -297,7 +297,7 @@ export function App() {
   ];
 
   const titulosSeccion: Record<SeccionNav, string> = {
-    dashboard: 'Panel de Consumo Eléctrico Domiciliario (30 Hogares · Trinidad)',
+    dashboard: `Panel de Consumo Eléctrico Domiciliario (${medidoresEnde.length} Hogares · Trinidad)`,
     diario: 'Simulador Diario (30 Días) · Proyección Térmica Rothfusz',
     electrodomesticos: 'Simulador Termodinámico por Electrodomésticos',
     datos: 'Datos, Exportación CSV, Tribunal View y Tarifas',
@@ -456,7 +456,7 @@ export function App() {
               <Loader2 className="w-9 h-9 text-[#0f2942] animate-spin mx-auto" />
               <h3 className="text-base font-bold text-[#0f2942]">Despertando servidor...</h3>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Conectando con el servidor (Render) y cargando los 30 medidores de Trinidad... La primera carga puede tardar 30–50 segundos.
+                Conectando con el servidor (Render) y cargando los medidores de Trinidad... La primera carga puede tardar 30–50 segundos.
               </p>
             </div>
           </div>

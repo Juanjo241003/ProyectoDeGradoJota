@@ -137,7 +137,9 @@ CREATE TABLE IF NOT EXISTS medidores_ende (
     numero_medidor TEXT NOT NULL,
     zona_direccion TEXT NOT NULL,
     ciudad TEXT NOT NULL DEFAULT 'Trinidad',
-    categoria TEXT NOT NULL DEFAULT 'Domiciliario'
+    categoria TEXT NOT NULL DEFAULT 'Domiciliario',
+    distrito TEXT, -- Distrito Urbano GAMT ('Distrito 1'..'Distrito 8'); ver docs_tesis/scripts/asignar_distritos_trinidad.py
+    valido_tesis INTEGER NOT NULL DEFAULT 1 -- 0 = fuera de la muestra oficial de 54 (se conserva el historial)
 );
 
 -- 10. Histórico mensual de 13 meses por medidor (PDF exacto + barras PNG con tariff_engine)

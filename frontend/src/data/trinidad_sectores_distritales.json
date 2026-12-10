@@ -1,0 +1,173 @@
+{
+  "nota": "Centroides sectoriales aproximados y esquemáticos; no representan límites catastrales oficiales.",
+  "centro_ciudad": [
+    -14.8333,
+    -64.9
+  ],
+  "distritos": [
+    {
+      "nombre": "Distrito 1",
+      "lat": -14.8333,
+      "lng": -64.9,
+      "sector": "Casco viejo / Plaza Principal",
+      "otbs": [
+        "CASCO VIEJO",
+        "CENTRO",
+        "PLAZA PRINCIPAL"
+      ]
+    },
+    {
+      "nombre": "Distrito 2",
+      "lat": -14.8235,
+      "lng": -64.9065,
+      "sector": "Noroeste cercano (Belén, 13 de Abril)",
+      "otbs": [
+        "BELEN",
+        "FATIMA CENTRAL",
+        "ARROYO CHICO",
+        "LOS PENOCOS",
+        "13 DE ABRIL",
+        "23 DE MARZO",
+        "STA. MARIA",
+        "CONAVI"
+      ]
+    },
+    {
+      "nombre": "Distrito 3",
+      "lat": -14.8345,
+      "lng": -64.916,
+      "sector": "Oeste (Pompeya, San Juan, Pantanal)",
+      "otbs": [
+        "POMPEYA",
+        "MOXOS",
+        "4 DE FEBRERO",
+        "VILLA CORINA",
+        "SAN JUAN",
+        "25 DE DICIEMBRE",
+        "PAILON",
+        "GERMAN BUSCH",
+        "30 DE AGOSTO",
+        "18 DE AGOSTO",
+        "PLATAFORMA",
+        "PANTANAL",
+        "VENECIA"
+      ]
+    },
+    {
+      "nombre": "Distrito 4",
+      "lat": -14.846,
+      "lng": -64.889,
+      "sector": "Sureste (San Antonio, Mangalito, Pedro I. Muiba)",
+      "otbs": [
+        "SAN VICENTE",
+        "SAN ANTONIO",
+        "SANTA MARIA",
+        "STA. CRUZ SUR",
+        "SANTA CRUZ SUR",
+        "PEDRO MARBAN",
+        "MACHETERO",
+        "27 DE MAYO",
+        "1RO. DE MAYO",
+        "PRIMERO DE MAYO",
+        "MANGALITO",
+        "TRIUNFO",
+        "VILLA XIMENA",
+        "SANTA ANITA",
+        "URB. MARIN",
+        "VILLA MARIN",
+        "PEDRO I. MUIBA",
+        "6 DE AGOSTO",
+        "V. MONASTERIO",
+        "VILLA MONASTERIO",
+        "TOCOPILLA",
+        "SAN LUIS",
+        "30 DE NOVIEMBRE",
+        "VIRGEN DE LORETO",
+        "VILLA LAGUNA BOMBA",
+        "LAGUNA BOMBA",
+        "EL RECREO"
+      ]
+    },
+    {
+      "nombre": "Distrito 5",
+      "lat": -14.832,
+      "lng": -64.886,
+      "sector": "Este cercano (San José, 24 de Septiembre)",
+      "otbs": [
+        "24 DE SEPTIEMBRE",
+        "SAN JOSE",
+        "NTRA. SRA. DE FATIMA",
+        "NUESTRA SENORA DE FATIMA"
+      ]
+    },
+    {
+      "nombre": "Distrito 6",
+      "lat": -14.82,
+      "lng": -64.888,
+      "sector": "Noreste (Paitití, Cipriano Barace, Nueva Trinidad)",
+      "otbs": [
+        "6 DE SEPTIEMBRE",
+        "CIPRIANO BARACE",
+        "PAITITI",
+        "21 DE SEPTIEMBRE",
+        "VILLA CONCHITA",
+        "26 DE ENERO",
+        "COTOCA",
+        "N. SRA. DE LA MERCED",
+        "NUESTRA SENORA DE LA MERCED",
+        "EL PROGRESO",
+        "NUEVA TRINIDAD I",
+        "NUEVA TRINIDAD"
+      ]
+    },
+    {
+      "nombre": "Distrito 7",
+      "lat": -14.813,
+      "lng": -64.899,
+      "sector": "Norte (Bello Horizonte, Los Tocos, 12 de Abril)",
+      "otbs": [
+        "BELLO HORIZONTE NORTE",
+        "BELLO HORIZONTE",
+        "LOS TOCOS",
+        "12 DE ABRIL",
+        "24 DE AGOSTO",
+        "LAS BRISAS",
+        "FLORIDA",
+        "NUEVO AMANECER",
+        "VILLA VECINAL",
+        "TAHUICHI",
+        "VILLA LOLITA",
+        "6 DE JUNIO",
+        "PROFESIONALES",
+        "SANDUNGA",
+        "SITRALUZ",
+        "20 DE AGOSTO"
+      ]
+    },
+    {
+      "nombre": "Distrito 8",
+      "lat": -14.85,
+      "lng": -64.905,
+      "sector": "Sur (El Carmen, Chaparral, Urb. Universitaria)",
+      "otbs": [
+        "EL CARMEN",
+        "CHAPARRAL",
+        "VILLA MAGDALENA",
+        "30 DE JULIO",
+        "URB. MANA",
+        "LIBERTAD",
+        "URB. EL PALMAR",
+        "EL PALMAR",
+        "URB. UNIV",
+        "24 DE JULIO",
+        "25 DE AGOSTO",
+        "LA NINA AUTONOMICA",
+        "MARIA JESUS",
+        "MERALISA",
+        "SAN PEDRO II",
+        "URB. SAN ANTONIO",
+        "CAMPUS UNIVERSITARIO"
+      ]
+    }
+  ]
+}

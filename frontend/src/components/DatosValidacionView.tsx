@@ -106,7 +106,7 @@ export function DatosValidacionView({
           ]);
         }
       }
-      descargarCsv('ende_30_medidores_historico.csv', [header, ...body]);
+      descargarCsv(`ende_${medidores.length}_medidores_historico.csv`, [header, ...body]);
     } finally {
       setExportandoTodos(false);
     }
@@ -187,7 +187,7 @@ export function DatosValidacionView({
                 className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 <Download className="w-4 h-4" />
-                {exportandoTodos ? 'Exportando 30 medidores...' : 'Exportar CSV (30 Medidores)'}
+                {exportandoTodos ? `Exportando ${medidores.length} medidores...` : `Exportar CSV (${medidores.length} Medidores)`}
               </button>
             </div>
           </div>
