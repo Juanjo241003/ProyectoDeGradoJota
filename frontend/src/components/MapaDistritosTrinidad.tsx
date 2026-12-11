@@ -74,7 +74,7 @@ export function MapaDistritosTrinidad({ distritoSel, onSelectDistrito, medidores
                 <Circle
                   key={s.nombre}
                   center={[s.lat, s.lng]}
-                  radius={650}
+                  radius={s.radio_m}
                   pathOptions={
                     vacio
                       ? { color: '#94a3b8', weight: 1.5, dashArray: '4 4', fillColor: '#ffffff', fillOpacity: 0.6 }

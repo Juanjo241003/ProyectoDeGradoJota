@@ -1,15 +1,16 @@
 {
   "nota": "Centroides sectoriales aproximados y esquemáticos; no representan límites catastrales oficiales.",
   "centro_ciudad": [
-    -14.8333,
-    -64.9
+    -14.8335,
+    -64.898
   ],
   "distritos": [
     {
       "nombre": "Distrito 1",
-      "lat": -14.8333,
-      "lng": -64.9,
-      "sector": "Casco viejo / Plaza Principal",
+      "lat": -14.835,
+      "lng": -64.9042,
+      "radio_m": 520,
+      "sector": "Centro / Casco Viejo",
       "otbs": [
         "CASCO VIEJO",
         "CENTRO",
@@ -18,9 +19,10 @@
     },
     {
       "nombre": "Distrito 2",
-      "lat": -14.8235,
-      "lng": -64.9065,
-      "sector": "Noroeste cercano (Belén, 13 de Abril)",
+      "lat": -14.8345,
+      "lng": -64.893,
+      "radio_m": 520,
+      "sector": "Centro-Este (Belén, 13 de Abril, Fátima Central, CONAVI)",
       "otbs": [
         "BELEN",
         "FATIMA CENTRAL",
@@ -34,9 +36,10 @@
     },
     {
       "nombre": "Distrito 3",
-      "lat": -14.8345,
-      "lng": -64.916,
-      "sector": "Oeste (Pompeya, San Juan, Pantanal)",
+      "lat": -14.8195,
+      "lng": -64.9065,
+      "radio_m": 620,
+      "sector": "Norte / Noroeste (Pompeya, Moxos, Germán Busch, Pantanal)",
       "otbs": [
         "POMPEYA",
         "MOXOS",
@@ -55,9 +58,10 @@
     },
     {
       "nombre": "Distrito 4",
-      "lat": -14.846,
-      "lng": -64.889,
-      "sector": "Sureste (San Antonio, Mangalito, Pedro I. Muiba)",
+      "lat": -14.839,
+      "lng": -64.9165,
+      "radio_m": 620,
+      "sector": "Oeste / Suroeste (San Vicente, Machetero, Mangalito, Av. Ejército)",
       "otbs": [
         "SAN VICENTE",
         "SAN ANTONIO",
@@ -90,9 +94,10 @@
     },
     {
       "nombre": "Distrito 5",
-      "lat": -14.832,
-      "lng": -64.886,
-      "sector": "Este cercano (San José, 24 de Septiembre)",
+      "lat": -14.8268,
+      "lng": -64.9025,
+      "radio_m": 480,
+      "sector": "Centro-Norte (24 de Septiembre, San José, Ntra. Sra. de Fátima)",
       "otbs": [
         "24 DE SEPTIEMBRE",
         "SAN JOSE",
@@ -102,9 +107,10 @@
     },
     {
       "nombre": "Distrito 6",
-      "lat": -14.82,
-      "lng": -64.888,
-      "sector": "Noreste (Paitití, Cipriano Barace, Nueva Trinidad)",
+      "lat": -14.824,
+      "lng": -64.8915,
+      "radio_m": 620,
+      "sector": "Noreste (Paitití, Cipriano Barace, 6 de Septiembre, Nueva Trinidad I)",
       "otbs": [
         "6 DE SEPTIEMBRE",
         "CIPRIANO BARACE",
@@ -122,9 +128,10 @@
     },
     {
       "nombre": "Distrito 7",
-      "lat": -14.813,
-      "lng": -64.899,
-      "sector": "Norte (Bello Horizonte, Los Tocos, 12 de Abril)",
+      "lat": -14.832,
+      "lng": -64.8795,
+      "radio_m": 680,
+      "sector": "Este / Noreste Expansión (Bello Horizonte, Los Tocos, 12 de Abril, Las Brisas, Tahuichi)",
       "otbs": [
         "BELLO HORIZONTE NORTE",
         "BELLO HORIZONTE",
@@ -146,9 +153,10 @@
     },
     {
       "nombre": "Distrito 8",
-      "lat": -14.85,
-      "lng": -64.905,
-      "sector": "Sur (El Carmen, Chaparral, Urb. Universitaria)",
+      "lat": -14.8465,
+      "lng": -64.8985,
+      "radio_m": 680,
+      "sector": "Sur / Sureste (El Carmen, Chaparral, Villa Magdalena, Urb. Universitaria / UABJB)",
       "otbs": [
         "EL CARMEN",
         "CHAPARRAL",
