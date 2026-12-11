@@ -36,10 +36,10 @@
     },
     {
       "nombre": "Distrito 3",
-      "lat": -14.8195,
-      "lng": -64.9065,
-      "radio_m": 620,
-      "sector": "Norte / Noroeste (Pompeya, Moxos, Germán Busch, Pantanal)",
+      "lat": -14.8465,
+      "lng": -64.8985,
+      "radio_m": 680,
+      "sector": "Sur / Suroeste (Pompeya, Germán Busch, Pantanal)",
       "otbs": [
         "POMPEYA",
         "MOXOS",
@@ -153,10 +153,10 @@
     },
     {
       "nombre": "Distrito 8",
-      "lat": -14.8465,
-      "lng": -64.8985,
-      "radio_m": 680,
-      "sector": "Sur / Sureste (El Carmen, Chaparral, Villa Magdalena, Urb. Universitaria / UABJB)",
+      "lat": -14.8195,
+      "lng": -64.9065,
+      "radio_m": 620,
+      "sector": "Norte / Norte Externo (El Carmen, Chaparral, Villa Magdalena, Niña Autonómica)",
       "otbs": [
         "EL CARMEN",
         "CHAPARRAL",
