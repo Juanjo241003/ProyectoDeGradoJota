@@ -41,6 +41,8 @@ REFERENCIAS_PRIORITARIAS = {
     "Distrito 1": ["FELIX SATTORI", "FELIX SATTORY", "FE SATTORY", "18 DE NOV"],
     "Distrito 3": ["M PASCUAL", "HER VELARDE", "H VELARDE", "SICUANA"],
     "Distrito 4": ["M VILLAVI", "TARIJA", "AV EJERCITO", "NESTOR SUAREZ", "NES SUAREZ", "N SUAREZ", "STOS NOCO", "SANTOS NOCO"],
+    # Lote de 16 nuevos (dic. 2026): el tramo de la Av. Santa Cruz de los 4 suministros de la carpeta Distrito 5
+    "Distrito 5": ["AV STA CRUZ", "AV SANTA CRUZ"],
     "Distrito 6": ["AV TRINIDAD", "24 DE JUNIO", "LAS CACHUELAS"],
     "Distrito 8": ["PROV UNIDAS", "BERTHA"],
 }
@@ -135,6 +137,11 @@ if __name__ == "__main__":
     assert clasificar("FELIX SATTORY/AV.18 DE NOVBRE.")[0] == "Distrito 1"
     assert clasificar("SUCRE / TARIJA / AV EJERCITO")[0] == "Distrito 4"
     assert clasificar("24 DE SEPTIEMBRE / SAN JOSE")[0] == "Distrito 5"  # D5 sigue disponible para muestras nuevas
+    assert clasificar("AV.STA.CRUZ/ESQ.BOLIVAR")[0] == "Distrito 5"
+    assert clasificar("AV. STA. CRUZ ENTRE 6 DE AGOSTO CASI A.VACA DIEZ")[0] == "Distrito 5"
+    assert clasificar("Trinidad - Zona Av. Santa Cruz")[0] == "Distrito 5"
+    assert clasificar("C/NESTOR SUAREZ/ESQ.STA CRUZ")[0] == "Distrito 4"  # sin "AV": no cambia
+    assert clasificar("URB. B. HORIZONTE-FTE. POLIDEP. PORTON TABLA")[0] == "Distrito 7"
     assert clasificar("RYS/CENTRAL")[0] == "Distrito 1"
     assert clasificar("FATIMA CENTRAL")[0] == "Distrito 2"
     assert clasificar("SUCRE/9 DE ABRIL COCHABAMBA")[0] == "Distrito 1"
